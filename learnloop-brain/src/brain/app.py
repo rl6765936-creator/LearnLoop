@@ -348,6 +348,7 @@ class LearnLoopApp:
             if sid and e.source == "activity" and e.occurred_at:
                 days[sid].add(e.occurred_at[:10])
         return [{"id": sid, "topics": by_subject[sid], "learning_days": sorted(days[sid])[-62:],
+                 "year_a": self.is_year_a(sid),
                  "project_progress": self._project_progress(sid),
                  "work_minutes_7d": self.subject_minutes(sid)} for sid in self.repo.subjects]
 

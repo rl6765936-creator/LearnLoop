@@ -1,6 +1,7 @@
 // Screens from the sidebar of the approved design: my subjects, projects, progress and mastery,
 // achievements and strengths. Display only: every number comes from data the app already loads.
 import { h } from "../dom.js";
+import { subjectTiles } from "./activities.js";
 import { bar, countStates, stateGlyph, emptyState, icon, iconTile, identityOf, mono, ORDER, sectionHead, stateBar, stateLegend,
   subjectVars, textLink } from "../components.js";
 import { percent, STATE_LABELS } from "../format.js";
@@ -29,24 +30,29 @@ export function subjectsView(state, actions) {
 }
 
 // Projects: the project progress each subject already reports, and a mini project per topic
+// Projects: only the subjects (logo + name). A click shows that subject's projects and the button
+// to create a small project from all of its material.
+let projectsOpen = null;
 export function projectsView(state, actions) {
-  const rows = state.subjects.map((s) => ({ s, p: s.projectCache, id: identityOf(s.id, s.name) }));
-  const withProjects = rows.filter((r) => r.p && r.p.projects);
-  const ideas = state.subjects.flatMap((s) => (s.topicsCache || []).filter((t) => t.state === "learning" || t.state === "reinforce")
-    .slice(0, 2).map((t) => ({ s, t }))).slice(0, 6);
-  return page("פרויקטים", "פרויקט קטן בודק הבנה ויישום: קוד שנוצר על ידי AI, הסבר לכל חלק, ושאלות הבנה. הקוד לא נחשב כקוד שכתבת.",
-    h("div", { class: "panel glass" }, sectionHead("הפרויקטים שלך", null, "h3"),
-      withProjects.length ? withProjects.map(({ s, p, id }) => h("div", { class: "track", style: subjectVars(id) },
-        h("div", { class: "row", style: { gap: "10px", alignItems: "center" } }, mono(id, 36, "sm"),
-          h("b", {}, h("bdi", {}, p.last_title || s.name)), h("span", { class: "lang" }, h("bdi", {}, s.name))),
-        h("span", {}, `${p.finished}/${p.projects} הושלמו · ${p.items_answered}/${p.items_total} שאלות הבנה נענו`),
-        bar(p.items_total ? p.items_answered / p.items_total : 0)))
-        : emptyState("עוד אין פרויקטים", "מיני־פרויקט אפשר לפתוח מכל נושא בלמידה, כאן למטה או בתוך המקצוע.", null, "folder-kanban", "peach")),
-    h("div", { class: "panel glass" }, sectionHead("רעיונות למיני־פרויקט", null, "h3", "לפי נושאים בלמידה"),
-      ideas.length ? ideas.map(({ s, t }) => h("div", { class: "qi" }, iconTile("code", t.state === "reinforce" ? "pink" : "butter"),
-        h("div", { class: "tx" }, h("b", {}, h("bdi", {}, t.name)), h("span", {}, h("bdi", {}, s.name), ` · ${STATE_LABELS[t.state]}`)),
-        h("button", { class: "go", type: "button", onclick: () => actions.startActivity(t.id, "project", "mini_project") }, "מיני־פרויקט")))
-        : h("p", { class: "note" }, "כשיהיו נושאים בלמידה, יופיעו כאן רעיונות לפרויקט קטן.")));
+  const chosen = state.subjects.find((s) => s.id === projectsOpen);
+  let panel = null;
+  if (chosen) {
+    const id = identityOf(chosen.id, chosen.name), p = chosen.projectCache;
+    panel = h("section", { class: "panel glass qz-open", style: subjectVars(id) },
+      h("div", { class: "qz-head" }, mono(id, 40), h("div", {}, h("h2", {}, h("bdi", {}, chosen.name)),
+        h("small", {}, p && p.projects ? `${p.finished}/${p.projects} פרויקטים הושלמו` : "עוד אין פרויקטים במקצוע הזה")),
+        h("button", { class: "qz-close", type: "button", "aria-label": "לסגור", onclick: () => { projectsOpen = null; actions.rerender(); } }, icon("x", 18))),
+      p && p.projects ? h("div", { class: "track" },
+        h("b", {}, h("bdi", {}, p.last_title || chosen.name)),
+        h("span", {}, `${p.items_answered}/${p.items_total} שאלות הבנה נענו`),
+        bar(p.items_total ? p.items_answered / p.items_total : 0)) : null,
+      typeof actions.openProjectChat === "function" ? h("button", { class: "btn", type: "button", style: { marginTop: "14px" },
+        onclick: () => actions.openProjectChat(chosen.id) }, icon("folder-kanban", 17), " יצירת פרויקט קטן") : null);
+  }
+  return page("פרויקטים", "פרויקט קטן בודק הבנה ויישום: קוד עם הסבר לכל שורה, ושאלות הבנה. הקוד לא נחשב כקוד שכתבת.",
+    state.subjects.length ? subjectTiles(state.subjects, projectsOpen, (sid) => { projectsOpen = sid; actions.rerender(); })
+      : h("div", { class: "glass card" }, emptyState("עוד אין מקצועות", "כשיהיה מקצוע ראשון, אפשר יהיה ליצור בו פרויקט קטן.", null, "folder-kanban", "peach")),
+    panel);
 }
 
 // Progress and mastery: the overall picture and every subject's state bar
