@@ -71,10 +71,18 @@ class ActivityService:
                 return {"action": "continue", "activity_id": a.id, "topic_id": a.topic_ids[0],
                         "activity_type": a.type, "reason_key": "rec.continue",
                         "reason": t("rec.continue", self.lang)}
+        # Year-A subjects (year_a.py): a comprehensive / weak-topics quiz instead of per-topic quizzes.
+        year_a = self.year_a_ids()
+        if subject_id is not None and subject_id in year_a:
+            return self.year_a_hook.recommend(subject_id)
         track_ids = {t.id for t in self.track_topics(subject_id)}
         topics = [t for t in self.repo.topics.values() if (subject_id is None or t.subject_id == subject_id)
-                  and t.id not in track_ids]
+                  and t.id not in track_ids and t.subject_id not in year_a]
         if not topics:
+            for sid in sorted(year_a):
+                rec = self.year_a_hook.recommend(sid)
+                if rec:
+                    return rec
             return self._track_recommendation(subject_id)
         retention = self.settings.mastery.retention_days
 
@@ -118,6 +126,12 @@ class ActivityService:
                 rec["use_strength"] = ability
                 rec["reason"] += " " + t("rec.use_strength", self.lang, ability=t("ev." + ability, self.lang))
         return rec
+
+    year_a_hook = None                # set by LearnLoopApp: brain.year_a (is_year_a / recommend per subject)
+
+    def year_a_ids(self) -> set:
+        hook = self.year_a_hook
+        return {sid for sid in self.repo.subjects if hook.is_year_a(sid)} if hook is not None else set()
 
     def _main_mistake(self, topic: Topic) -> str | None:
         """Most frequent mistake type in her last answers on this topic (open answers only)."""
@@ -168,6 +182,7 @@ class ActivityService:
 
     def _track_recommendation(self, subject_id: str | None) -> dict | None:
         subjects = [subject_id] if subject_id else sorted({t.subject_id for t in self.track_topics()})
+        subjects = [s for s in subjects if s not in self.year_a_ids()]      # year A: comprehensive quiz instead
         for sid in subjects:
             st = self.track_status(sid)
             if st and st["step"] != "waiting":
@@ -225,7 +240,7 @@ class ActivityService:
             raise ActivityError("unknown activity type")
         return self._create([topic_id], activity_type, purpose)
 
-    def _create(self, topic_ids: list[str], activity_type: str, purpose: str) -> Activity:
+    def _create(self, topic_ids: list[str], activity_type: str, purpose: str, extra: dict | None = None) -> Activity:
         topics = [self.repo.topics[i] for i in topic_ids]
         topic, subject = topics[0], self.repo.subjects[topics[0].subject_id]
         spec = {"type": activity_type, "purpose": purpose, "subject": subject.name,
@@ -243,7 +258,9 @@ class ActivityService:
         if purpose == "mini_project":
             # decision 2026-11-27: a small standalone project per topic, every part explained, 3 questions
             spec["mini_project"], spec["max_items"] = True, 3
-        elif activity_type == "project":
+        if extra:                                  # e.g. a project from ALL of a subject's material (project.py)
+            spec.update(extra)
+        if purpose != "mini_project" and not extra and activity_type == "project":
             # spec §23: the project evolves with her – continue the last one instead of starting over
             prev = [a for a in self.repo.activities.values()
                     if a.subject_id == subject.id and a.type == "project" and a.status == "finished"]
@@ -264,6 +281,47 @@ class ActivityService:
                          {"type": activity_type, "purpose": purpose, "topic_ids": list(topic_ids)},
                          msg("h.activity_created", type_key=activity_type), "autonomous")
         return activity
+
+    def regenerate(self, activity_id: str, mode: str) -> dict:
+        """Side chat (2026-12): "replace the questions" / "the questions are unclear". The questions she
+        has NOT answered yet are written again (a project keeps its code); answered ones and their
+        evidence stay exactly as they were. Nothing here changes mastery."""
+        if mode not in ("replace", "clarify"):
+            raise ActivityError("unknown regenerate mode")
+        a = self._get(activity_id, ("created", "in_progress"))
+        topics = [self.repo.topics[i] for i in a.topic_ids if i in self.repo.topics]
+        answered = [it for it in a.content["items"] if "score" in a.answers.get(it["id"], {})]
+        open_items = [it for it in a.content["items"] if it not in answered]
+        if not open_items:
+            raise ActivityError("all questions are already answered")
+        spec = {"type": a.type, "purpose": a.purpose, "subject": self.repo.subjects[a.subject_id].name,
+                "topics": [{"name": x.name, "state": x.state} for x in topics], "language": self.lang,
+                "max_items": len(open_items), "regenerate": mode,
+                "previous_prompts": [it["prompt"][:300] for it in open_items],
+                "context": [c.text[:500] for x in topics for c in self._topic_chunks(x)][:3]}
+        if a.purpose == "mini_project":
+            spec["mini_project"] = True
+        if a.content.get("code"):
+            spec["code"] = a.content["code"][:4000]
+        content = self.model.generate_activity(spec)
+        contracts.validate(contracts.ACTIVITY, content)
+        new_items, used = [], {it["id"] for it in answered}
+        for item in content["items"][: len(open_items)]:
+            if item["kind"] == "multiple_choice" and item["answer_index"] >= len(item["options"]):
+                raise ActivityError("model proposed an invalid answer index")
+            base, k = item["id"][:24], 1
+            while item["id"] in used:
+                item["id"], k = f"{base}_r{k}", k + 1
+            used.add(item["id"])
+            new_items.append(item)
+        if not new_items:
+            raise ActivityError("model proposed no questions")
+        for it in open_items:                       # hints / shown solutions of replaced questions go away
+            a.answers.pop(it["id"], None)
+        a.content["items"] = answered + new_items
+        self.repo.record("activity", a.id, "regenerated", None, {"mode": mode, "items": len(new_items)},
+                         msg("h.activity_regenerated"), "user")
+        return self.view(a)
 
     def start(self, activity_id: str) -> dict:
         a = self._get(activity_id, ("created", "in_progress"))

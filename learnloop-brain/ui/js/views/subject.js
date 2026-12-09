@@ -1,122 +1,271 @@
-// Subject space – mockup 02, element for element. Data: the existing dashboard and next-step calls only.
-import { h } from "../dom.js";
-import { bar, colorOf, countStates, emptyState, grad, icon, iconTile, identityOf, LEGEND_LABELS, mono, ORDER, primaryButton,
-  sectionHead, skeleton, STATE_BAR, STATE_GRAD, stateBar, stateLegend, textLink } from "../components.js";
+// Subject page – a landing page per subject, in its own colors and pattern (decision 09.12.2026).
+// Same glass cards, fonts and components as the rest of the site; only the accents change.
+// Sections: hero · next step · topics in chapters · study files · projects · quizzes.
+// Data: the subject dashboard + the next-step call. Chapters are display only (the data is unchanged).
+import { h, s } from "../dom.js";
+import { emptyState, icon, identityOf, mono, primaryButton, skeleton } from "../components.js";
+import { SHAPES, subjectLook } from "../identity.js";
 import { topicEvents } from "../effects.js";
-import { ASSESS_LABELS, confidenceLabel, masteryLabel, percent, periodLabel, studyLabel, TYPE_LABELS } from "../format.js";
+import { percent, TYPE_LABELS } from "../format.js";
 
-const TRACK_STEPS = { placement: "בחן רחב ראשוני", track_project: "פעילות לבדיקת הבנה ויישום", refresh: "רענון שבועי", waiting: "הרענון הבא" };
-const TITLES = { understood: "הובן", learning: "בלמידה", reinforce: "לחיזוק", new: "חדש" };
-const EMPTY = { understood: "נושא עובר לכאן כשהתשובות שלך מראות הבנה.", learning: "אין כרגע נושאים בלמידה.",
-  reinforce: "אין כרגע נושאים לחיזוק.", new: "נושא חדש מהחומר מופיע כאן עד שיש עליו ראיות." };
-const SHOWN = 3;
+// Display statuses (5): 'learning' splits by score into "not understood" and "learning"
+const STATUS = {
+  understood: { label: "הובן", many: "הובנו" },
+  reinforce: { label: "לחיזוק", many: "לחיזוק" },
+  missed: { label: "לא הובן", many: "לא הובנו" },
+  learning: { label: "בלמידה", many: "בלמידה" },
+  new: { label: "עוד לא נבדק", many: "עוד לא נבדקו" },
+};
+const STATUS_ORDER = ["understood", "learning", "reinforce", "missed", "new"];
+const ATTENTION = ["reinforce", "missed", "learning", "new", "understood"];     // order inside a chapter
+const GENERAL = "כללי";
+const CHAPTERS_SHOWN = 8, FILES_SHOWN = 4, FLAT_UP_TO = 10;    // a small subject: one open list, no chapters
+const TRACK_STEPS = { placement: "בחן רחב ראשוני", track_project: "פעילות לבדיקת הבנה", refresh: "רענון שבועי" };
 
-function head(d, id, counts) {
-  const c = colorOf(id);
-  const confs = d.topics.map((t) => t.confidence).filter((x) => x !== null && x !== undefined);
-  const conf = confs.length && d.show_confidence ? confidenceLabel(confs.reduce((a, b) => a + b, 0) / confs.length) : "";
-  const active = (d.periods || []).some((p) => p.study_status === "active");
-  return h("div", { class: "sh-main glass", style: { "--tint": c.tint } },
-    h("div", { class: "idrow" },
-      mono(id, 76, "bigmono"),
-      h("div", {}, h("h1", {}, d.subject),
-        h("div", { class: "chips" },
-          h("span", { style: { color: c.ink } }, d.year || (active ? "נלמד עכשיו" : d.periods.length ? periodLabel(d.periods[0]) : "תקופה: לא ידוע")),
-          h("span", {}, `${d.topics.length} נושאים`),
-          d.project_progress && d.project_progress.projects ? h("span", {}, `${d.project_progress.projects} פרויקטים`) : null,
-          d.indicator === "red" ? h("span", { style: { color: "#C2577A" } }, "בוחן שלא הושלם") : null)),
-      h("div", { class: "mastery-big" }, h("span", { class: "num" }, percent(d.estimated_mastery)),
-        h("small", {}, d.estimated_mastery === null || d.estimated_mastery === undefined ? "עוד אין מספיק ראיות לציון"
-          : ["שליטה משוערת", conf ? ` · ${conf}` : "", d.assessment_model === "provisional" ? " · מודל זמני" : ""]))),
-    stateBar(counts), stateLegend(counts));
+export function statusOf(t) {
+  if (t.state === "learning") return t.score !== null && t.score !== undefined && t.score < 0.5 ? "missed" : "learning";
+  return STATUS[t.state] ? t.state : "new";
 }
 
+// Remembered while the app is open, so a re-render keeps what she opened
+const opened = new Map();          // subject id -> Set(chapter name)
+const showAll = new Map();         // subject id -> Set("chapters" | "files")
+const setOf = (m, id) => { if (!m.has(id)) m.set(id, new Set()); return m.get(id); };
+
+function countBy(topics) {
+  const c = { understood: 0, learning: 0, reinforce: 0, missed: 0, new: 0 };
+  for (const t of topics) c[statusOf(t)]++;
+  return c;
+}
+
+function statusBar(counts, cls = "sp-bar") {
+  const total = STATUS_ORDER.reduce((n, k) => n + counts[k], 0);
+  return h("div", { class: cls, role: "img",
+    "aria-label": STATUS_ORDER.filter((k) => counts[k]).map((k) => `${counts[k]} ${STATUS[k].many}`).join(", ") || "אין נושאים" },
+    total ? STATUS_ORDER.filter((k) => counts[k]).map((k) => h("i", { class: `st-${k}`, style: { flex: String(counts[k]) } }))
+      : h("i", { class: "st-new", style: { flex: "1" } }));
+}
+
+function chapters(topics, materials) {
+  if (topics.length <= FLAT_UP_TO) return topics.length ? [{ name: "כל הנושאים", topics }] : [];
+  const pos = new Map();                       // course order = the natural order of her files
+  for (const f of materials || []) if (f.chapter && !pos.has(f.chapter)) pos.set(f.chapter, pos.size);
+  const by = new Map();
+  for (const t of topics) {
+    const name = t.chapter || GENERAL;
+    if (!by.has(name)) by.set(name, []);
+    by.get(name).push(t);
+  }
+  const at = (n) => (n === GENERAL ? 1e9 : pos.has(n) ? pos.get(n) : 1e8);
+  const natural = (a, b) => at(a) - at(b) || a.localeCompare(b, "he", { numeric: true, sensitivity: "base" });
+  return [...by.keys()].sort(natural).map((name) => ({ name, topics: by.get(name) }));
+}
+
+// ---------- 1. hero ----------
+function watermark(shape) {
+  const [body, inner] = SHAPES[shape] || SHAPES.circle;
+  return s("svg", { class: "sp-mark", viewBox: "0 0 48 48", "aria-hidden": "true" },
+    s("path", { d: body }), s("path", { d: inner }));
+}
+
+function hero(d, id, look, counts, chapterCount) {
+  const files = (d.materials || []).length;
+  const m = d.estimated_mastery;
+  const known = d.topics.filter((t) => t.score !== null && t.score !== undefined).length;
+  const line = !d.topics.length ? "הנושאים יופיעו כאן אחרי שהחומר הראשון יעובד."
+    : !known ? "עוד אין תשובות במקצוע הזה. בוחן קצר יתחיל את התמונה."
+    : counts.reinforce + counts.missed ? `${counts.reinforce + counts.missed} נושאים מחכים לחיזוק. כל השאר בדרך.`
+    : "הכל זורם. ממשיכים בקצב שלך.";
+  return h("section", { class: `sp-hero glass pat-${look.pattern}`, "aria-label": d.subject },
+    watermark(look.shape),
+    h("div", { class: "sp-id" },
+      mono(id, 84, "bigmono sp-mono"),
+      h("div", { class: "sp-title" },
+        h("div", { class: "sp-kicker" }, d.year ? h("span", { class: "sp-year" }, d.year) : null,
+          h("span", {}, `${d.topics.length} נושאים`),
+          chapterCount > 1 ? h("span", {}, `${chapterCount} פרקים`) : null,
+          files ? h("span", {}, `${files} קבצים`) : null),
+        h("h1", {}, d.subject),
+        h("p", {}, line)),
+      m === null || m === undefined ? h("div", { class: "sp-mastery none" }, h("small", {}, "עוד אין ציון"))
+        : h("div", { class: "sp-mastery" }, h("span", { class: "num" }, percent(m)), h("small", {}, "שליטה משוערת"))),
+    statusBar(counts),
+    h("div", { class: "sp-legend" }, STATUS_ORDER.filter((k) => counts[k]).map((k) =>
+      h("span", {}, h("i", { class: `st-${k}` }), h("b", {}, String(counts[k])), STATUS[k].many))));
+}
+
+// ---------- 2. next step ----------
 function nextCard(state, d, actions) {
   const next = state.subjectNext;
   const topic = next && d.topics.find((t) => t.id === next.topic_id);
   const what = next ? (next.action === "continue" ? "להמשיך את הפעילות" : TYPE_LABELS[next.activity_type] || next.activity_type) : "";
-  return h("div", { class: "cont nextc glass" },
-    h("span", { class: "tag" }, icon("sparkles"), "הצעד הבא ב־", d.subject),
-    next ? [h("h2", {}, `${what}: `, topic ? h("bdi", {}, topic.name) : ""), h("p", {}, next.reason),
-      h("div", { class: "foot" }, h("span", { class: "skip" }, "אפשר לדלג, בלי השפעה"),
-        primaryButton(next.action === "continue" ? "להמשיך" : "להתחיל", () => actions.startRecommended(next)))]
-      : [h("h2", {}, "אין כרגע הצעה"), h("p", {}, "כשיהיה צעד שכדאי לעשות במקצוע הזה, הוא יופיע כאן.")]);
+  return h("section", { class: "sp-next glass" },
+    h("div", { class: "sp-next-ic" }, icon("sparkles")),
+    h("div", { class: "tx" }, h("small", {}, "הצעד הבא"),
+      next ? [h("b", {}, `${what}${topic ? ": " : ""}`, topic ? h("bdi", {}, topic.name) : ""), next.reason ? h("span", {}, next.reason) : null]
+        : [h("b", {}, "אין כרגע הצעה"), h("span", {}, "כשיהיה צעד שכדאי לעשות כאן, הוא יופיע במקום הזה.")]),
+    next ? primaryButton(next.action === "continue" ? "להמשיך" : "להתחיל", () => actions.startRecommended(next)) : null);
 }
 
-function topicCard(d, t, events, actions) {
-  const st = t.state;
-  const conf = d.show_confidence && confidenceLabel(t.confidence);
-  const score = t.score === null || t.score === undefined ? null : t.score;
-  const quiz = () => actions.startActivity(t.id, "quiz", st === "reinforce" ? "reinforce" : "learn");
-  const actLabel = st === "reinforce" ? "חיזוק ←" : st === "learning" ? "בוחן ←" : null;
-  return h("div", { class: `tp${st === "new" ? " new" : ""}`, id: `topic-${t.id}`, "data-glow": events.completed.has(t.id) ? "" : null,
-    style: st === "reinforce" ? { "border-color": "rgba(245,142,170,.45)" } : null,
-    title: `${t.evidence} ראיות · ${studyLabel(t.study.summary)} · ${ASSESS_LABELS[t.assessment] || ""}` },
-    h("b", {}, t.name),
-    h("div", { class: "r" },
-      h("span", {}, st === "new" ? masteryLabel(st, t.assessment) : [percent(score), conf ? ` · ${conf}` : ""]),
-      h("span", { class: "acts" },
-        h("button", { class: "more-act", type: "button", title: "פרויקט קטן עם הסבר לכל חלק בקוד ו־3 שאלות הבנה",
-          onclick: () => actions.startActivity(t.id, "project", "mini_project") }, "מיני־פרויקט"),
-        st === "understood" ? h("span", {}, icon("circle-check"))
-          : h("button", { class: "act", type: "button", onclick: quiz }, actLabel || "בוחן ←"))),
-    st !== "new" && st !== "understood" && score !== null ? bar(score, STATE_BAR[st]) : null);
+// ---------- 3. topics in chapters ----------
+function chatButton(actions, topicId, label = "צ'אט על הנושא") {
+  if (typeof actions.openChat !== "function" || !topicId) return null;
+  return h("button", { class: "sp-icbtn", type: "button", title: label, "aria-label": label,
+    onclick: (e) => { e.stopPropagation(); actions.openChat({ kind: "topic", id: topicId }); } }, icon("message-circle", 16));
 }
 
-function board(d, events, actions) {
-  return h("div", { class: "board" }, ORDER.map((k) => {
-    const list = d.topics.filter((t) => t.state === k);
-    const more = list.length - SHOWN;
-    const col = h("div", { class: "colm glass" },
-      h("div", { class: "ch" }, h("i", { style: { background: k === "new" ? "rgba(81,65,109,.15)" : STATE_GRAD[k].replace("90deg", "135deg") } }),
-        TITLES[k], h("span", {}, String(list.length))),
-      list.length ? list.map((t, i) => { const c = topicCard(d, t, events, actions); if (i >= SHOWN) c.hidden = true; return c; })
-        : h("div", { class: "empty-col" }, EMPTY[k]),
-      more > 0 ? h("button", { class: "tp", type: "button", style: { opacity: ".75" },
-        onclick: (e) => { for (const c of col.querySelectorAll(".tp[hidden]")) c.hidden = false; e.currentTarget.remove(); } },
-        h("b", {}, `+ עוד ${more} נושאים`)) : null);
-    return col;
-  }));
+function topicChip(d, t, st, actions, events) {
+  const quiz = !d.year_a && st !== "understood"
+    ? h("button", { class: "sp-quiz", type: "button", title: "בוחן קצר על הנושא",
+      onclick: () => actions.startActivity(t.id, "quiz", st === "reinforce" ? "reinforce" : "learn") }, "בוחן") : null;
+  return h("li", { class: `sp-chip st-${st}`, id: `topic-${t.id}`, "data-glow": events.completed.has(t.id) ? "" : null },
+    h("bdi", { class: "nm" }, t.name), quiz, chatButton(actions, t.id));
 }
 
-function practice(d, actions) {
-  const rank = ["reinforce", "learning", "new", "understood"];
-  const quizTopic = [...d.topics].sort((a, b) => rank.indexOf(a.state) - rank.indexOf(b.state)).find((t) => t.state !== "understood");
-  const gameTopic = d.topics.find((t) => t.state === "understood" || t.state === "reinforce");
-  const pp = d.project_progress, t = d.completed_track;
-  return h("div", { class: "panel glass" },
-    sectionHead("בחנים ופרויקט", textLink("הכל", () => actions.go("activities")), "h3"),
-    quizTopic ? h("div", { class: "qi" }, iconTile("braces", "butter"),
-      h("div", { class: "tx" }, h("b", {}, h("bdi", {}, quizTopic.name)), h("span", {}, `בוחן קצר · ${LEGEND_LABELS[quizTopic.state]}`)),
-      h("button", { class: "go", type: "button", onclick: () => actions.startActivity(quizTopic.id, "quiz", quizTopic.state === "reinforce" ? "reinforce" : "learn") }, "התחלה")) : null,
-    gameTopic ? h("div", { class: "qi" }, iconTile("puzzle", "teal"),
-      h("div", { class: "tx" }, h("b", {}, "משחק התאמה: ", h("bdi", {}, gameTopic.name)), h("span", {}, "חיזוק · בלי טיימר")),
-      h("button", { class: "go alt", type: "button", onclick: () => actions.startActivity(gameTopic.id, "game", "reinforce") }, "משחק")) : null,
-    pp && pp.projects ? h("div", { class: "track" }, h("b", {}, "פרויקט: ", h("bdi", {}, pp.last_title || "")),
-      h("span", {}, `${pp.finished}/${pp.projects} הושלמו · ${pp.items_answered}/${pp.items_total} שאלות הבנה נענו`),
-      h("div", { class: "mini" }, Array.from({ length: Math.min(pp.items_total || 0, 8) }, (_, i) =>
-        h("i", { style: i < Math.round((pp.items_answered * Math.min(pp.items_total, 8)) / pp.items_total) ? { background: "#F5BD55" } : null })))) : null,
-    t ? h("div", { class: "track" }, h("b", {}, "חומר שכבר למדת"),
-      h("span", {}, `${t.topics} נושאים מחומר שהסתיים · ${t.not_assessed} טרם הוערכו. סיום קורס לא נחשב הבנה – רק התשובות שלך.`),
-      t.step === "waiting" ? h("span", { style: { display: "block" } }, `${TRACK_STEPS.waiting}: ${t.next_refresh_at.slice(0, 10)}`)
-        : h("div", { class: "row", style: { "margin-top": "10px" } },
-            h("button", { class: "go", type: "button", onclick: () => actions.startTrack(d.subject_id) }, TRACK_STEPS[t.step]),
-            t.step === "refresh" ? h("button", { class: "go alt", type: "button", onclick: () => actions.startTrack(d.subject_id, "game") }, "משחק במקום") : null)) : null,
-    !quizTopic && !gameTopic && !(pp && pp.projects) && !t ? h("p", { class: "note" }, "בחנים ופרויקט יופיעו כאן כשיהיו נושאים במקצוע.") : null);
+// Inside an open chapter: one short row per status, the label once (not on every topic)
+function chapterBody(d, topics, actions, events) {
+  const groups = new Map(ATTENTION.map((k) => [k, []]));
+  for (const t of topics) groups.get(statusOf(t)).push(t);
+  return [...groups].filter(([, list]) => list.length).map(([st, list]) =>
+    h("div", { class: `sp-group st-${st}` },
+      h("span", { class: "gl" }, h("i", { class: "dot" }), STATUS[st].label, h("small", {}, String(list.length))),
+      h("ul", {}, list.sort((a, b) => a.name.localeCompare(b.name, "en", { numeric: true }))
+        .map((t) => topicChip(d, t, st, actions, events)))));
+}
+
+function chapterRow(d, ch, actions, events, open) {
+  const counts = countBy(ch.topics);
+  const attention = counts.reinforce + counts.missed;
+  const body = h("div", { class: "sp-chips" });
+  const fill = () => { if (!body.childElementCount) body.append(...chapterBody(d, ch.topics, actions, events)); };
+  const row = h("div", { class: "sp-ch", "data-open": open ? "" : null,
+    "data-glow": ch.topics.some((t) => events.completed.has(t.id)) && !open ? "" : null },
+    h("button", { class: "sp-ch-head", type: "button", "aria-expanded": open ? "true" : "false",
+      onclick: (e) => {
+        const isOpen = row.hasAttribute("data-open");
+        const set = setOf(opened, d.subject_id);
+        if (isOpen) { row.removeAttribute("data-open"); set.delete(ch.name); }
+        else { fill(); row.setAttribute("data-open", ""); set.add(ch.name); }
+        e.currentTarget.setAttribute("aria-expanded", isOpen ? "false" : "true");
+      } },
+      h("span", { class: "chev" }, icon("chevron-left", 18)),
+      h("bdi", { class: "nm" }, ch.name),
+      h("span", { class: "cnt" }, `${ch.topics.length} ${ch.topics.length === 1 ? "נושא" : "נושאים"}`),
+      attention ? h("span", { class: "warn" }, `${attention} לחיזוק`) : null,
+      counts.understood === ch.topics.length ? h("span", { class: "done" }, icon("circle-check", 15), "הכל הובן") : null,
+      statusBar(counts, "sp-bar mini")),
+    body);
+  if (open) fill();
+  return row;
+}
+
+function topicsSection(d, actions, events, list) {
+  const set = setOf(opened, d.subject_id);
+  const all = setOf(showAll, d.subject_id).has("chapters");
+  const single = list.length === 1;
+  const shown = all ? list : list.slice(0, CHAPTERS_SHOWN);
+  const wrap = h("div", { class: `sp-chlist${single ? " single" : ""}` }, shown.map((ch) => chapterRow(d, ch, actions, events, single || set.has(ch.name))));
+  const more = list.length - shown.length;
+  return h("section", { class: "sp-topics glass" },
+    h("div", { class: "sp-sh" }, h("h3", {}, "נושאים"),
+      h("small", {}, list.length > 1 ? `${list.length} פרקים, לפי הקבצים שלך` : "")),
+    d.topics.length ? wrap : emptyState("עוד אין נושאים", "הם יופיעו אחרי שהחומר הראשון יעובד.", null, "layers", "butter"),
+    more > 0 ? h("button", { class: "sp-more", type: "button", onclick: (e) => {
+      setOf(showAll, d.subject_id).add("chapters");
+      wrap.append(...list.slice(CHAPTERS_SHOWN).map((ch) => chapterRow(d, ch, actions, events, set.has(ch.name))));
+      e.currentTarget.remove();
+    } }, `עוד ${more} פרקים`) : null);
+}
+
+// ---------- 4. study files ----------
+function materialsCard(d, actions) {
+  const files = d.materials || [];
+  const all = setOf(showAll, d.subject_id).has("files");
+  const row = (f) => h("li", { class: f.status === "active" ? "" : "gone", title: f.rel_path },
+    h("span", { class: "ic" }, icon(/\.(py|cs|js|ts|java|sql|c|cpp|ipynb)$/i.test(f.name) ? "code" : "book-open", 16)),
+    h("bdi", { class: "nm" }, f.name),
+    h("small", {}, f.status !== "active" ? "הוסר מהתיקייה" : f.topics ? `${f.topics} נושאים` : ""));
+  const list = h("ul", { class: "sp-files" }, (all ? files : files.slice(0, FILES_SHOWN)).map(row));
+  const more = all ? 0 : files.length - FILES_SHOWN;
+  return h("section", { class: "sp-card glass" },
+    h("div", { class: "sp-sh" }, h("h3", {}, "חומרי לימוד"),
+      h("button", { class: "sp-link", type: "button", onclick: () => actions.addFor(d.subject_id) }, icon("plus", 15), "הוספה")),
+    files.length ? list : h("p", { class: "sp-note" }, "עוד אין קבצים במקצוע הזה."),
+    more > 0 ? h("button", { class: "sp-more", type: "button", onclick: (e) => {
+      setOf(showAll, d.subject_id).add("files");
+      list.append(...files.slice(FILES_SHOWN).map(row)); e.currentTarget.remove();
+    } }, `עוד ${more} קבצים`) : null);
+}
+
+// ---------- 5. projects ----------
+function projectsCard(d, actions) {
+  const pp = d.project_progress;
+  const can = typeof actions.openProjectChat === "function";
+  if (!(pp && pp.projects) && !can) return null;
+  const waiting = d.year_a && !(d.import_status && d.import_status.complete);
+  return h("section", { class: "sp-card glass" },
+    h("div", { class: "sp-sh" }, h("h3", {}, "פרויקטים")),
+    pp && pp.projects ? h("div", { class: "sp-proj" },
+      h("b", {}, h("bdi", {}, pp.last_title || "הפרויקט האחרון")),
+      h("span", {}, `${pp.finished} מתוך ${pp.projects} הושלמו`),
+      h("div", { class: "sp-prog" }, h("i", { style: { width: `${pp.items_total ? Math.round((pp.items_answered / pp.items_total) * 100) : 0}%` } })))
+      : h("p", { class: "sp-note" }, "פרויקט קטן עוזר לראות איך הנושאים עובדים יחד."),
+    can ? h("button", { class: "sp-act", type: "button", disabled: waiting ? true : null,
+      onclick: () => actions.openProjectChat(d.subject_id) }, icon("folder-kanban", 17), "יצירת פרויקט קטן") : null,
+    can && waiting ? h("p", { class: "sp-note" }, "אפשר אחרי שכל הקבצים יובאו.") : null);
+}
+
+// ---------- 6. quizzes ----------
+function importLine(st) {
+  if (!st || !st.total) return null;
+  return st.complete ? h("span", { class: "sp-ok" }, icon("check", 14), "הכל יובא")
+    : h("span", { class: "sp-wait" }, `${st.imported} מתוך ${st.total} קבצים יובאו`);
+}
+
+function quizCard(d, actions) {
+  if (d.year_a) {
+    const q = d.year_a_quiz || {};
+    const can = typeof actions.startComprehensive === "function";
+    const weakTopic = (q.weak_topic_ids || [])[0];
+    return h("section", { class: "sp-card sp-quizcard glass" },
+      h("div", { class: "sp-sh" }, h("h3", {}, "בוחן מקיף"), chatButton(actions, weakTopic, "צ'אט על החומר")),
+      h("p", { class: "sp-note" }, "בוחן אחד על כל החומר של השנה. ממנו נדע מה כבר יושב ומה לחזק."),
+      h("div", { class: "sp-meta" }, importLine(d.import_status),
+        q.last_score !== null && q.last_score !== undefined ? h("span", {}, `ציון אחרון ${percent(q.last_score)}`) : null),
+      h("div", { class: "sp-btns" },
+        h("button", { class: "sp-act primary", type: "button", disabled: q.available && can ? null : true,
+          onclick: () => actions.startComprehensive(d.subject_id, "full") }, icon("list-checks", 17), "להתחיל בוחן מקיף"),
+        q.can_request_weak && can ? h("button", { class: "sp-act", type: "button",
+          onclick: () => actions.startComprehensive(d.subject_id, "weak") }, "רק מה שחלש") : null),
+      !q.available && q.locked_reason ? h("p", { class: "sp-note" }, q.locked_reason) : null);
+  }
+  const rank = (t) => ATTENTION.indexOf(statusOf(t));
+  const target = [...d.topics].filter((t) => statusOf(t) !== "understood").sort((a, b) => rank(a) - rank(b))[0]
+    || [...d.topics].sort((a, b) => (a.score ?? 0) - (b.score ?? 0))[0];
+  const game = d.topics.find((t) => t.state === "understood" || t.state === "reinforce");
+  const tr = d.completed_track;
+  return h("section", { class: "sp-card sp-quizcard glass" },
+    h("div", { class: "sp-sh" }, h("h3", {}, "בחנים"), target ? chatButton(actions, target.id) : null),
+    target ? h("p", { class: "sp-note" }, "הבא בתור: ", h("bdi", {}, target.name)) : h("p", { class: "sp-note" }, "בחנים יופיעו כשיהיו נושאים."),
+    target ? h("div", { class: "sp-btns" },
+      h("button", { class: "sp-act primary", type: "button",
+        onclick: () => actions.startActivity(target.id, "quiz", target.state === "reinforce" ? "reinforce" : "learn") }, icon("list-checks", 17), "עוד בוחן"),
+      game ? h("button", { class: "sp-act", type: "button", onclick: () => actions.startActivity(game.id, "game", "reinforce") }, icon("puzzle", 17), "משחק") : null) : null,
+    tr && tr.step !== "waiting" && TRACK_STEPS[tr.step] ? h("button", { class: "sp-link", type: "button",
+      onclick: () => actions.startTrack(d.subject_id) }, `${TRACK_STEPS[tr.step]} על חומר שכבר למדת`, icon("chevron-left", 15)) : null);
 }
 
 export function subjectView(state, actions) {
   const d = state.dashboard;
-  if (!d) return h("div", { class: "subj-head" }, skeleton(), skeleton());
+  if (!d) return h("div", { class: "sp" }, skeleton(), skeleton());
   const id = identityOf(d.subject_id, d.subject);
+  const look = subjectLook(id.color, id.shape);
   const events = topicEvents(d.subject_id, d.topics);
-  const counts = countStates(d.topics);
-  return [
-    h("div", { class: "subj-head" }, head(d, id, counts), nextCard(state, d, actions)),
-    sectionHead("הנושאים", textLink("הוספת קובץ או נושא", () => actions.addFor(d.subject_id)), "h3", "לפי מצב הידע"),
-    d.topics.length ? board(d, events, actions)
-      : h("div", { class: "glass card" }, emptyState("עוד אין נושאים", "הם יופיעו אחרי שהחומר הראשון יעובד.", null, "layers", "butter")),
-    practice(d, actions),
-    d.work_minutes_7d ? h("p", { class: "note", style: { padding: "0 6px" } },
-      `זמן עבודה ב־7 הימים האחרונים (ActivityWatch): ${Math.round(d.work_minutes_7d / 6) / 10} שעות. זמן אינו ראיה להבנה.`) : null];
+  const counts = countBy(d.topics);
+  const list = chapters(d.topics, d.materials);
+  return h("div", { class: `sp look-${id.color}`, style: look.vars },
+    hero(d, id, look, counts, list.length),
+    nextCard(state, d, actions),
+    topicsSection(d, actions, events, list),
+    h("div", { class: "sp-row" }, materialsCard(d, actions), projectsCard(d, actions), quizCard(d, actions)));
 }

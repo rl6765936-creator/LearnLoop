@@ -128,3 +128,23 @@ export const SHAPES = {
   cross: ["M18 5 H30 V18 H43 V30 H30 V43 H18 V30 H5 V18 H18 Z", "M24 14 V34 M14 24 H34"],
 };
 const SHAPE_NAMES = Object.keys(SHAPES).filter((k) => k !== "star");   // the star means "understood"
+
+// Subject page look (decision 09.12.2026: "a page per subject, in its own colors and character").
+// Keyed by the design color a subject already has on the rest of the site (components.js), so the
+// page matches its card. Each look has two accents, a deep ink, two soft washes for the hero and a
+// quiet background pattern. Only light, pastel tones – the same design language everywhere.
+export const SUBJECT_LOOKS = {
+  gold: { a1: "#FFD36E", a2: "#F5BD55", deep: "#A86F0C", w1: "rgba(255,211,110,.62)", w2: "rgba(255,173,141,.38)", pattern: "dots" },
+  pink: { a1: "#F7A0B8", a2: "#E9789A", deep: "#B8466B", w1: "rgba(245,142,170,.5)", w2: "rgba(185,163,240,.4)", pattern: "diagonal" },
+  sky: { a1: "#A9DDF3", a2: "#5EB4DC", deep: "#2F7396", w1: "rgba(145,210,239,.62)", w2: "rgba(120,207,198,.34)", pattern: "grid" },
+  teal: { a1: "#8FDCD3", a2: "#4FB3A9", deep: "#2E837B", w1: "rgba(120,207,198,.55)", w2: "rgba(145,210,239,.4)", pattern: "rings" },
+  peach: { a1: "#FFC2A6", a2: "#FF946F", deep: "#A9532F", w1: "rgba(255,173,141,.58)", w2: "rgba(255,225,138,.42)", pattern: "waves" },
+  butter: { a1: "#FFE9A6", a2: "#F5C24A", deep: "#94660B", w1: "rgba(255,225,138,.66)", w2: "rgba(143,220,211,.36)", pattern: "cross" },
+};
+
+// CSS variables + pattern name for a subject page. color: the design color key; shape: identity shape.
+export function subjectLook(color, shape) {
+  const l = SUBJECT_LOOKS[color] || SUBJECT_LOOKS.gold;
+  return { pattern: l.pattern, shape: SHAPES[shape] ? shape : "circle",
+    vars: { "--hx-a1": l.a1, "--hx-a2": l.a2, "--hx-deep": l.deep, "--hx-w1": l.w1, "--hx-w2": l.w2 } };
+}

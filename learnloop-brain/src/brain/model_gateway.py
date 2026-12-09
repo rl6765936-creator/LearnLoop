@@ -51,6 +51,11 @@ HE = {
 def fake_activity(spec: dict) -> dict:
     """Deterministic synthetic activity for tests and offline development.
     Reference answers stay fixed in every language (they are only used by the fake grader)."""
+    if spec.get("regenerate") in ("replace", "clarify"):
+        return _fake_regenerated(spec, fake_activity({k: v for k, v in spec.items() if k != "regenerate"}))
+    if spec.get("subject_project"):
+        base = {k: v for k, v in spec.items() if k != "subject_project"}
+        return _fake_subject_project(spec, fake_activity(dict(base, topics=base["topics"][:1], max_items=10)))
     if len(spec["topics"]) > 1 and spec["type"] == "quiz":
         return _fake_broad_quiz(spec)
     if spec.get("language") == "he":
@@ -100,6 +105,40 @@ def fake_activity(spec: dict) -> dict:
     return result
 
 
+def _fake_subject_project(spec: dict, result: dict) -> dict:
+    """A small project from ALL of a subject's material (synthetic): the idea, every line explained,
+    and a comprehension quiz of at most spec.max_items questions."""
+    he = spec.get("language") == "he"
+    names = [x["name"] for x in spec["topics"]] or ["?"]
+    focus = spec.get("project_topic") or names[0]
+    result["title"] = f"פרויקט קטן: {focus}" if he else f"Small project: {focus}"
+    result["summary_text"] = (f"הרעיון: תוכנית קצרה שמשתמשת ב-{focus}. מסדרים רשימת מספרים ומדפיסים את הקטן ביותר."
+                              if he else f"The idea: a short program that uses {focus}.")
+    for part in result.get("code_parts", []):
+        part["line_notes"] = [{"code": line, "note": (f"שורה זו: {line.strip()[:40]}" if he else f"This line: {line.strip()[:40]}")}
+                              for line in part["code"].split("\n") if line.strip()]
+    topic = names[0]
+    extra = [{"id": "p4", "kind": "multiple_choice", "prompt": "מה יודפס?" if he else "What is printed?",
+              "options": ["3", "1", "2"], "answer_index": 1, "evidence_type": "analyze", "topic": topic},
+             {"id": "p5", "kind": "multiple_choice", "prompt": "מה עושה sort?" if he else "What does sort do?",
+              "options": ["ממיינת" if he else "sorts", "מוחקת" if he else "deletes"], "answer_index": 0,
+              "evidence_type": "quiz", "topic": topic}]
+    result["items"] = (result["items"] + extra)[: spec.get("max_items", 5)]
+    return result
+
+
+def _fake_regenerated(spec: dict, result: dict) -> dict:
+    """Deterministic 'new wording' / 'clearer wording' of the items (activity chat)."""
+    he = spec.get("language") == "he"
+    mark = {"clarify": "בניסוח פשוט יותר: " if he else "In simpler words: ",
+            "replace": "שאלה חדשה: " if he else "New question: "}[spec["regenerate"]]
+    for item in result["items"]:
+        item["prompt"] = mark + item["prompt"]
+        if spec["regenerate"] == "clarify":
+            item["hint"] = HE["hint"] if he else "Think about the definition."
+    return result
+
+
 def _fake_broad_quiz(spec: dict) -> dict:
     """Broad quiz (spec §21): one closed question per topic."""
     he = spec.get("language") == "he"
@@ -144,6 +183,32 @@ def fake_enrichment(spec: dict) -> dict:
     return {"items": items[: spec.get("max_items", 3)]}
 
 
+def fake_chat(spec: dict) -> dict:
+    """Deterministic side-chat answers for tests and the demo (synthetic). Grounded only in the
+    context it was given; never says anything about her ability."""
+    ctx = spec.get("context") or {}
+    if spec.get("mode") == "suggest_projects":
+        names = [n for n in ctx.get("topics", []) if n] or [ctx.get("subject") or "המקצוע"]
+        ideas = [(f"מחשבון קטן עם {names[0]}", f"תוכנית של כמה שורות שמשתמשת ב-{names[0]}."),
+                 (f"משחק ניחוש עם {names[min(1, len(names) - 1)]}", "משחק קצר במסוף, עד 40 שורות."),
+                 (f"מארגן רשימות עם {names[min(2, len(names) - 1)]}", "קולט כמה ערכים, מסדר ומדפיס.")]
+        return {"reply": "הנה שלושה רעיונות קטנים. אפשר לבחור אחד או לכתוב נושא משלך.",
+                "intent": "none", "suggestions": [{"title": t, "idea": i} for t, i in ideas]}
+    last = next((m["text"] for m in reversed(spec.get("messages", [])) if m.get("role") == "user"), "")
+    name = ctx.get("topic") or ctx.get("title") or ctx.get("subject") or "הנושא"
+    material = (spec.get("material") or [""])[0].strip().replace("\n", " ")[:140]
+    if ctx.get("kind") == "project":
+        part = (ctx.get("parts") or [{}])[0].get("title", "")
+        return {"reply": f"בפרויקט \"{name}\" כל חלק עושה צעד אחד. " + (f"החלק הראשון, \"{part}\", מכין את הנתונים. " if part else "")
+                + "רוצה שאסביר חלק מסוים?", "intent": "explain"}
+    if "דוגמ" in last or "example" in last.lower():
+        return {"reply": f"דוגמה קצרה ל-{name}: " + (material or "מקרה פשוט אחד, צעד אחרי צעד."), "intent": "example"}
+    if "בחן" in last or "תבחנ" in last or "quiz" in last.lower():
+        return {"reply": f"בשמחה. אפשר לפתוח בוחן קצר על {name}, בלי טיימר.", "intent": "start_quiz"}
+    return {"reply": f"בקצרה על {name}: " + (f"בחומר שלך כתוב: \"{material}\". " if material else "")
+            + "רוצה דוגמה, או שאבחן אותך בקצרה?", "intent": "explain"}
+
+
 def fake_grade(item: dict, answer: str, language: str = "en") -> dict:
     """Deterministic: share of reference-answer words found in the answer."""
     ref = {w for w in item.get("reference_answer", "").lower().split() if len(w) > 2}
@@ -177,6 +242,10 @@ class FakeModel:
     def enrich(self, spec: dict) -> dict:
         self.calls.append({"enrich": spec.get("scope")})
         return fake_enrichment(spec)
+
+    def chat(self, spec: dict) -> dict:
+        self.calls.append({"chat": spec.get("mode")})
+        return fake_chat(spec)
 
     def grade_answer(self, item: dict, answer: str, language: str = "en") -> dict:
         self.calls.append({"grade_answer": item["id"]})

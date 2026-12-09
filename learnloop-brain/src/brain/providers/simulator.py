@@ -12,7 +12,7 @@ from __future__ import annotations
 import json
 from typing import Callable
 
-from brain.model_gateway import fake_activity, fake_enrichment, fake_grade
+from brain.model_gateway import fake_activity, fake_chat, fake_enrichment, fake_grade
 from brain.providers import prompts
 from brain.providers.base import HttpRequest, HttpResponse
 
@@ -79,6 +79,9 @@ def handler_for(provider: str, analysis_script: Callable[[list, list], dict] | d
             return fake_activity(payload["spec"])
         if task == "enrich":
             return fake_enrichment(payload["spec"])
+        if task == "chat":
+            return fake_chat(dict(payload["spec"], messages=payload.get("messages", []),
+                                  material=payload.get("material", [])))
         return fake_grade(payload["item"], payload["answer"], "he")
 
     respond = answer or default

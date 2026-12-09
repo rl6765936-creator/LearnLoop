@@ -1,61 +1,25 @@
-// Adding material myself (decision 2026-11-27): a file or a topic, with the subject chosen right away.
-// A file is NOT read here or in the brain: the local Collector reads it and filters secrets first.
+// Adding material myself (2026-12): a small chat instead of a form. She can ask "do I already have
+// subject X?", name a subject, attach a file, or write "נושא: …". Under the hood the same routes as
+// before: /api/uploads (with the subject she chose) and /api/topics. A file is NOT read here or in
+// the brain: the local Collector reads it and filters secrets first.
 import { h } from "../dom.js";
-import { icon, iconTile, sectionHead } from "../components.js";
+import { chatPanel } from "../chat.js";
+import { icon, sectionHead } from "../components.js";
 
-const NEW = "__new__";
-const ACCEPT = ".pdf,.docx,.pptx,.xlsx,.txt,.md,.csv,.json,.py,.cs,.java,.js,.ts,.jsx,.tsx,.c,.h,.cpp,.hpp,.sql,.html,.css,.png,.jpg,.jpeg";
+let panel = null, panelFor;        // one conversation while the app is open (kept across re-renders)
 
-function subjectPicker(state) {
-  const select = h("select", { "aria-label": "מקצוע", required: true },
-    h("option", { value: "" }, "בחרי מקצוע..."),
-    state.subjects.map((s) => h("option", { value: s.id, selected: s.id === state.addSubject ? true : null },
-      s.year ? `${s.name} · ${s.year}` : s.name)),
-    h("option", { value: NEW }, "+ מקצוע חדש"));
-  const name = h("input", { type: "text", placeholder: "שם המקצוע החדש", "aria-label": "שם המקצוע החדש" });
-  const nameRow = h("label", { class: "field", style: { display: "none" } }, "שם המקצוע החדש", name);
-  select.addEventListener("change", () => {
-    const show = select.value === NEW;
-    nameRow.style.setProperty("display", show ? "" : "none");
-    if (show) name.focus();
-  });
-  const choice = () => (select.value === NEW ? (name.value.trim() ? { new_subject: name.value.trim() } : null)
-    : select.value ? { subject_id: select.value } : null);
-  return { el: [select, nameRow], choice };
-}
-
-function fileForm(state, actions) {
-  const picker = subjectPicker(state);
-  const file = h("input", { type: "file", accept: ACCEPT, "aria-label": "קובץ" });
-  const send = () => {
-    const c = picker.choice();
-    if (!file.files.length) return actions.notify("בחרי קובץ");
-    if (!c) return actions.notify("בחרי מקצוע");
-    actions.uploadFile(file.files[0], c);
-  };
-  return h("section", { class: "panel glass add-card" },
-    h("div", { class: "add-hd" }, iconTile("folder-kanban", "pink"), sectionHead("העלאת קובץ", null, "h3")),
-    h("p", { class: "note" }, "בוחרים קובץ ואת המקצוע שלו. לפני שמשהו נשלח ל-AI, ה-Collector קורא את הקובץ ומסנן סודות, "
-      + "בדיוק כמו קבצים מהתיקייה. עד 15MB."),
-    h("div", { class: "subject-pick" }, file, picker.el,
-      h("button", { class: "btn", type: "button", disabled: state.busy ? true : null, onclick: send }, icon("check", 18), state.busy ? "מעלה..." : "להעלות")));
-}
-
-function topicForm(state, actions) {
-  const picker = subjectPicker(state);
-  const name = h("input", { type: "text", placeholder: "למשל: רקורסיה", "aria-label": "שם הנושא" });
-  const save = () => {
-    const c = picker.choice();
-    if (!name.value.trim()) return actions.notify("כתבי שם נושא");
-    if (!c) return actions.notify("בחרי מקצוע");
-    actions.addTopic(name.value.trim(), c);
-  };
-  name.addEventListener("keydown", (e) => { if (e.key === "Enter") save(); });
-  return h("section", { class: "panel glass add-card" },
-    h("div", { class: "add-hd" }, iconTile("book-open", "sky"), sectionHead("הוספת נושא", null, "h3")),
-    h("p", { class: "note" }, "נושא שאת לומדת ועוד אין עליו חומר בתיקייה. הוא יופיע במקצוע תחת \"עדיין בלי ראיות\", "
-      + "ואפשר מיד לפתוח עליו בוחן קצר."),
-    h("div", { class: "subject-pick" }, name, picker.el, h("button", { class: "btn", type: "button", onclick: save }, icon("check", 18), "להוסיף")));
+function addChat(state, actions) {
+  const sid = state.addSubject || null;
+  if (!panel || panelFor !== sid) {
+    const subject = sid && state.subjects.find((s) => s.id === sid);
+    panel = chatPanel(subject ? { kind: "add", subject_id: subject.id, subject_name: subject.name } : { kind: "add" }, actions, {
+      variant: "inline", title: "מה תרצי להוסיף?", subtitle: "קובץ, מקצוע או נושא",
+      intro: subject ? `נוסיף ל${/^[A-Za-z0-9]/.test(subject.name) ? "-" : ""}${subject.name}. אפשר לצרף קובץ (מהמהדק), או לכתוב "נושא: …".`
+        : "אפשר לשאול \"יש לי כבר את המקצוע …?\", לכתוב שם של מקצוע ולצרף קובץ מהמהדק, או לכתוב \"נושא: …\".",
+    });
+    panelFor = sid;
+  }
+  return panel;
 }
 
 function uploadsList(state) {
@@ -70,11 +34,12 @@ function uploadsList(state) {
 }
 
 export function addView(state, actions) {
-  return h("div", { class: "vstack", style: { gap: "20px", maxWidth: "980px" } },
+  return h("div", { class: "vstack add-chat-page", style: { gap: "20px", maxWidth: "860px" } },
     h("header", { class: "page-head" },
       h("h1", {}, "הוספה"),
-      h("p", {}, "רוב החומר נכנס לבד מהתיקייה. כאן מוסיפים משהו בעצמך – קובץ או נושא – ובוחרים מיד לאיזה מקצוע הוא שייך.")),
-    fileForm(state, actions),
-    topicForm(state, actions),
+      h("p", {}, "רוב החומר נכנס לבד מהתיקייה. כאן מוסיפים משהו בעצמך, בשיחה קצרה.")),
+    addChat(state, actions),
+    h("p", { class: "note add-safe" }, icon("shield-check", 16),
+      "לפני שמשהו נשלח ל-AI, ה-Collector קורא את הקובץ ומסנן סודות, בדיוק כמו קבצים מהתיקייה. עד 15MB."),
     uploadsList(state));
 }

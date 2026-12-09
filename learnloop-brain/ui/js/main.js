@@ -17,6 +17,8 @@ import { homeView } from "./views/home.js";
 import { settingsView } from "./views/settings.js";
 import { subjectView } from "./views/subject.js";
 import { systemView } from "./views/system.js";
+import { chatPanel } from "./chat.js";
+import { projectView } from "./views/project.js";
 
 const store = createStore(initialState);
 const $ = (id) => document.getElementById(id);
@@ -65,6 +67,7 @@ const actions = {
     if (view === "system") store.set({ system: await api.system() });
     if (view === "enrichment") store.set({ enrichment: await api.enrichment() });
     if (view === "add") store.set({ uploads: await api.uploads() });
+    if (view === "changes") store.set({ imported: (await api.imported()).subjects });
     await refresh();
   }),
   openSubjects: () => guarded(async () => {           // "המקצועות שלי": the last opened subject, or the first one
@@ -93,9 +96,13 @@ const actions = {
     if (!next) return;
     const activity = next.action === "continue" ? await api.continueActivity(next.activity_id)
       : next.action === "start_track" ? await api.startTrack(next.subject_id, next.activity_type)
+      : next.action === "start_comprehensive" ? await api.comprehensiveQuiz(next.subject_id, next.kind)
       : await api.startActivity(next.topic_id, next.activity_type, next.purpose);
     store.set({ view: "activity", activity, feedback: {}, result: null,
       activitySubject: next.subject_id || subjectOfTopic(next.topic_id) });
+  }),
+  startComprehensive: (subjectId, kind = "full") => guarded(async () => {     // year A (decision 2026-12)
+    store.set({ view: "activity", activity: await api.comprehensiveQuiz(subjectId, kind), feedback: {}, result: null, activitySubject: subjectId });
   }),
   startTrack: (subjectId, type) => guarded(async () => {
     store.set({ view: "activity", activity: await api.startTrack(subjectId, type), feedback: {}, result: null, activitySubject: subjectId });
@@ -169,6 +176,70 @@ const actions = {
   }),
 };
 
+// ---- side chat + small project from a whole subject (2026-12). The drawer lives outside #view,
+// so the page can re-render without losing the conversation. Nothing in the chat is saved.
+let chatEl = null, chatView = null;
+function closeChat() {
+  if (!chatEl) return;
+  const el = chatEl;
+  chatEl = null; chatView = null;
+  el.classList.add("leaving");
+  setTimeout(() => el.remove(), 180);
+}
+Object.assign(actions, {
+  openChat: (context) => {
+    closeChat();
+    chatEl = chatPanel(context, actions, { variant: "drawer", onClose: closeChat });
+    chatView = store.get().view;
+    for (const k of ["--s-from", "--s-to", "--s-ink", "--s-tint"]) {          // the subject's colors, when there is one
+      const v = $("view").style.getPropertyValue(k);
+      if (v) chatEl.style.setProperty(k, v);
+    }
+    document.body.append(chatEl);
+    chatEl.chat.focus();
+  },
+  closeChat,
+  chatSend: (context, messages) => api.chat(context, messages),
+  chatRefresh: () => guarded(refresh),
+  reloadActivity: (id) => guarded(async () => {
+    const activity = await api.continueActivity(id);
+    store.set({ activity });
+  }),
+  attachFile: async (file, choice) => {
+    if (file.size > 15 * 1024 * 1024) { toast("הקובץ גדול מ-15MB", "error"); return false; }
+    try {
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      let bin = "";
+      for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+      await api.uploadFile(file.name, btoa(bin), choice);
+      store.set({ uploads: await api.uploads() });
+      return true;
+    } catch (e) {
+      toast(`הקובץ לא נשלח: ${e.message}`, "error");
+      return false;
+    }
+  },
+  openProjectChat: (subjectId) => guarded(async () => {
+    store.set({ view: "project", projectSubject: subjectId, project: null, projectOpen: null, result: null });
+    const { project } = await api.projectLatest(subjectId);
+    store.set({ projectOpen: project });
+  }),
+  showProject: (project) => store.set({ view: "project", project }),
+  newProject: () => store.set({ project: null }),
+  projectSuggest: (subjectId) => api.projectSuggest(subjectId),
+  projectCreate: async (subjectId, topic) => {
+    const project = await api.projectCreate(subjectId, topic);
+    store.set({ project, projectOpen: null });
+    return project;
+  },
+  startProjectQuiz: () => guarded(async () => {
+    const { project, projectSubject } = store.get();
+    const activity = await api.continueActivity(project.id);
+    store.set({ view: "activity", activity, feedback: {}, result: null, activitySubject: projectSubject });
+  }),
+});
+store.subscribe((state) => { if (chatEl && state.view !== chatView) closeChat(); });
+
 // Days this month with learning evidence (answers, explanations…), from the subjects' own timelines.
 // Display only. Study material that was merely read does not count, and there is no streak.
 function learningDaysThisMonth(state) {
@@ -181,7 +252,7 @@ function renderSidebar(state) {
   const waiting = state.approvals.length + (state.classifications || []).length;
   $("approval-count").textContent = waiting ? String(waiting) : "";
   $("approval-count").hidden = !waiting;
-  const navView = { activity: "activities", subject: "subjects", enrichment: "activities", add: "subjects", help: "settings" }[state.view] || state.view;
+  const navView = { activity: "activities", subject: "subjects", enrichment: "activities", add: "subjects", help: "settings", project: "projects" }[state.view] || state.view;
   for (const b of document.querySelectorAll(".nav a")) {
     const on = b.dataset.view === navView;
     b.classList.toggle("on", on);
@@ -219,10 +290,11 @@ function render(state) {
   const view = { home: homeView, approvals: approvalsView, subject: subjectView, activity: activityView, settings: settingsView,
     system: systemView, enrichment: enrichmentView, help: helpView, changes: changesView, add: addView,
     activities: activitiesView, subjects: subjectsView, projects: projectsView, progress: progressView,
-    achievements: achievementsView }[state.view] || homeView;
+    achievements: achievementsView, project: projectView }[state.view] || homeView;
   const main = $("view");
   const screen = `${state.view}:${state.view === "subject" ? state.subjectId : ""}:${state.result ? "result" : ""}`;
-  const sid = state.view === "subject" ? state.subjectId : state.view === "activity" ? state.activitySubject : null;
+  const sid = state.view === "subject" ? state.subjectId : state.view === "activity" ? state.activitySubject
+    : state.view === "project" ? state.projectSubject : null;
   const subject = sid && state.subjects.find((s) => s.id === sid);
   const vars = sid ? subjectVars(identityOf(sid, subject && subject.name)) : {};
   for (const k of ["--s-from", "--s-to", "--s-ink", "--s-tint", "--s-glow"]) main.style.removeProperty(k);

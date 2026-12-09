@@ -143,6 +143,9 @@ class Store:
                                                              getattr(app, "upload_queue", {}))).decode("ascii")),
                          ("upload_results", base64.b64encode(E("meta", "upload_results", "value",
                                                                getattr(app, "upload_results", []))).decode("ascii")),
+                         # Collector manifests (file names + fingerprints, no content): encrypted (year_a.py)
+                         ("import_manifests", base64.b64encode(E("meta", "import_manifests", "value",
+                                                                 getattr(app, "import_manifests", {}))).decode("ascii")),
                          ("flags", json.dumps(getattr(app, "flags", {})))):
                 db.execute("INSERT INTO meta VALUES (?, ?)", (k, v))
 
@@ -212,7 +215,8 @@ class Store:
         if meta.get("enrichment"):
             app.enrichment = D("meta", "enrichment", "value", base64.b64decode(meta["enrichment"]))
         app.flags = json.loads(meta.get("flags", "{}"))
-        for key, target in (("upload_routes", repo), ("upload_queue", app), ("upload_results", app)):
+        for key, target in (("upload_routes", repo), ("upload_queue", app), ("upload_results", app),
+                            ("import_manifests", app)):
             if meta.get(key):
                 setattr(target, key, D("meta", key, "value", base64.b64decode(meta[key])))
         app.ingestion.inbox = [D("inbox", k, "data", data)

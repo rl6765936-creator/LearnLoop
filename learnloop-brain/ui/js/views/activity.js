@@ -10,7 +10,7 @@ const picked = new Map();          // activity:item -> chosen option (display st
 // Light syntax coloring for the code block. Builds text nodes only – never HTML.
 const KEYWORDS = new Set(("def return yield while for in if elif else import from as class with try except finally lambda not and or is None True False "
   + "public private static void int string var new using namespace async await const let function").split(" "));
-function codeBlock(code) {
+export function codeBlock(code) {
   const out = [];
   for (const line of String(code).split("\n")) {
     const comment = line.search(/(#|\/\/)(?![^"']*["'][^"']*$)/);
@@ -126,7 +126,9 @@ function quizView(state, actions) {
           const fb = state.feedback[it.id];
           const bg = fb ? DOT_BG[feedbackClass(fb.score)] || DOT_BG.part : it.answered ? DOT_BG.good : i === index ? "linear-gradient(90deg,#F07FA0,#FF9F7E)" : null;
           return h("i", { style: bg ? { background: bg } : null });
-        })))),
+        }))),
+      h("button", { class: "chat-open", type: "button", title: "השאלות לא ברורות? רוצה אחרות?",
+        onclick: () => actions.openChat({ kind: "activity", id: a.id }) }, icon("message-circle", 18), "צ'אט")),
     h("div", { class: "qwrap" },
       h("div", { style: { display: "flex", "flex-direction": "column", gap: "18px" } },
         a.summary_text ? h("div", { class: "fb glass" }, h("p", { class: "note", style: { "font-size": "15px" } }, a.summary_text)) : null,

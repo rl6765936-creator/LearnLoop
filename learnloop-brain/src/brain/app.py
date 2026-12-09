@@ -17,6 +17,7 @@ from brain.activities import ActivityService
 from brain.domain.mastery import model_from_settings, reassess
 from brain.domain import study
 from brain.domain.strengths import strengths
+from brain.domain.chapters import chapters_and_materials
 from brain.domain.repository import InMemoryRepository
 from brain.i18n import msg, render, t
 from brain.ingestion.engines import LangGraphEngine, PlainEngine
@@ -24,6 +25,7 @@ from brain.ingestion.steps import Deps
 from brain.ingestion_api import IngestionService
 from brain.settings import Settings
 from brain.supervisor import Supervisor
+from brain import year_a
 
 
 TIMELINE_KEEP = 40     # latest changes shown on a subject page (the full history stays saved)
@@ -55,6 +57,8 @@ class LearnLoopApp:
         self.flags: dict = {}                        # one-time steps already done (e.g. folder regrouping)
         self.upload_queue: dict[str, dict] = {}      # files from the website waiting for the Collector
         self.upload_results: list[dict] = []         # what the Collector did with them (names only)
+        self.import_manifests: dict = {}             # Collector manifests: source -> {at, files {rel: sha}} (year_a.py)
+        self.activities.year_a_hook = year_a.Hook(self)
         self.store = store
         if store is not None:
             store.load(self)
@@ -94,6 +98,7 @@ class LearnLoopApp:
     def revoke_from_collector(self, source_id: str) -> None:
         self.collector_grants.pop(source_id, None)
         self.set_transfer_permission(source_id, False)
+        self.import_manifests.pop(source_id, None)
 
     def receive_activity(self, raw) -> dict:
         """ActivityWatch day summary (Q12): app name, category, minutes only – checked against the
@@ -287,10 +292,12 @@ class LearnLoopApp:
         timeline = [r for r in self.repo.history
                     if r.entity_id in ids
                     or (r.entity == "evidence" and (r.after or {}).get("topic_id") in ids)][-TIMELINE_KEEP:]
+        chapter_of, materials = chapters_and_materials(self.repo, subject_id, ids)   # display only
         with study.read_scope():
             topic_rows = [{"id": t.id, "name": t.name, "state": t.state, "score": t.score,
                            "confidence": t.confidence,
                            "study": study.topic_study(self.repo, t.id),
+                           "chapter": chapter_of[t.id],
                            "skills": sorted(skills_of.get(t.id, [])),
                            "assessment": study.assessment_status(self.repo, t.id),
                            "evidence": ev_count.get(t.id, 0)}
@@ -322,6 +329,8 @@ class LearnLoopApp:
             "project_progress": self._project_progress(subject_id),
             "work_minutes_7d": self.subject_minutes(subject_id),     # ActivityWatch, by her app links
             "strengths": strengths(self.repo, self.settings, subject_id, self.lang),
+            **self._year_a_dashboard(subject_id),        # year_a, import_status, year_a_quiz
+            "materials": materials,                       # her study files of this subject
         }
 
     def overview(self) -> list[dict]:
@@ -376,3 +385,35 @@ class LearnLoopApp:
 
     def skip_activity(self, activity_id: str) -> dict:
         return self.activities.skip(activity_id)
+
+    # ------------------------------------------------------------ fully imported + year A (year_a.py)
+    def receive_manifest(self, raw) -> dict:
+        """Collector: rel_path + sha256 of every file it would send now (no content)."""
+        try:
+            body = json.loads(raw) if isinstance(raw, (bytes, str)) else raw
+        except ValueError:
+            return {"accepted": False, "reason": "not valid JSON"}
+        return year_a.receive_manifest(self, body)
+
+    def import_status(self, subject_id: str) -> dict:
+        """{"complete", "imported", "total" (None = no manifest yet), "last_import_at"}"""
+        return year_a.import_status(self, subject_id)
+
+    def imported_subjects(self) -> list[dict]:
+        return year_a.imported_subjects(self)
+
+    def is_year_a(self, subject_id: str) -> bool:
+        return year_a.is_year_a(self, subject_id)
+
+    def project_allowed(self, subject_id: str) -> tuple[bool, str | None]:
+        """Year-A subjects: no project until all of the subject's material is imported."""
+        return year_a.project_allowed(self, subject_id)
+
+    def start_comprehensive(self, subject_id: str, kind: str = "full") -> dict:
+        return self.activities.start(year_a.create(self, subject_id, kind).id)
+
+    def _year_a_dashboard(self, subject_id: str) -> dict:
+        imp = year_a.import_status(self, subject_id)
+        ya = year_a.is_year_a(self, subject_id)
+        return {"year_a": ya, "import_status": imp,
+                "year_a_quiz": year_a.quiz_status(self, subject_id, imp)}

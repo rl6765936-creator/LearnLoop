@@ -27,9 +27,10 @@ from brain.providers.transport import Transport, monotonic_ms
 
 log = logging.getLogger("brain.providers")
 
-DEFAULT_OUTPUT_TOKENS = {"analyze": 4096, "generate_activity": 4096, "grade_answer": 1024, "enrich": 2048}
+DEFAULT_OUTPUT_TOKENS = {"analyze": 4096, "generate_activity": 4096, "grade_answer": 1024, "enrich": 2048, "chat": 1024}
 SCHEMA_OF = {"analyze": contracts.ANALYSIS, "generate_activity": contracts.ACTIVITY,
-             "grade_answer": contracts.GRADING, "enrich": contracts.ENRICHMENT}
+             "grade_answer": contracts.GRADING, "enrich": contracts.ENRICHMENT,
+             "chat": contracts.CHAT}
 
 
 class ProviderModelGateway:
@@ -67,6 +68,9 @@ class ProviderModelGateway:
 
     def enrich(self, spec: dict) -> dict:
         return self._call("enrich", prompts.enrichment_payload(spec), spec.get("language", self.language))
+
+    def chat(self, spec: dict) -> dict:
+        return self._call("chat", prompts.chat_payload(spec), spec.get("language", self.language))
 
     # ------------------------------------------------------------------ internals
     def _call(self, task: str, payload: dict, language: str) -> dict:
