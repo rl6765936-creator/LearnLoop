@@ -22,7 +22,7 @@ from brain.activities import ActivityError
 
 MAX_MESSAGES = 12          # only the last messages are sent (short and cheap)
 MAX_TEXT = 1000            # characters per message
-KINDS = ("topic", "activity", "project", "add", "help")
+KINDS = ("topic", "activity", "project", "add", "help", "concept")
 
 AI_NOT_READY = "ה-AI לא מחובר כרגע, אז אין לי תשובה עכשיו. אפשר לנסות שוב אחר כך."
 REPLACE_WORDS = ("תחליף", "תחליפי", "להחליף", "החלף", "שאלות אחרות", "שאלות חדשות", "שאלות שונות")
@@ -79,6 +79,8 @@ def reply(app, context: dict, messages) -> dict:
         return add_reply(app, context, messages)
     if kind == "help":
         return help_reply(app, messages)
+    if kind == "concept":
+        return _concept_reply(app, str(context.get("title") or "").strip()[:120], messages)
     cid = str(context.get("id") or "")
     if kind == "topic":
         return _topic_reply(app, app.repo.topics[cid], messages)
@@ -99,6 +101,18 @@ def _topic_reply(app, topic, messages) -> dict:
     if out.get("intent") == "start_quiz":
         result["action"] = {"type": "offer_quiz", "topic_id": topic.id}
     return result
+
+
+def _concept_reply(app, title: str, messages) -> dict:
+    """Questions about a concept from the enrichment page. Only the concept's own card is sent."""
+    from brain import enrichment
+    item = enrichment.find_item(app, title) if title else None
+    if item is None:
+        raise ValueError("unknown concept")
+    material = [t for t in (item.get("explanation"), item.get("background")) if t]
+    out = ask_model(app, {"mode": "chat", "messages": messages, "material": material,
+                          "context": {"kind": "concept", "concept": item["title"]}})
+    return {"reply": out["reply"] if out else AI_NOT_READY}
 
 
 def _regenerate(app, activity, mode: str) -> dict:

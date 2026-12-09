@@ -261,6 +261,15 @@ def enrichment_general(app, body):
     return {"items": items}
 
 
+@route("POST", "/api/enrichment/concept")
+def enrichment_concept(app, body):
+    """A concept she typed: one deep card with background, facts and a short quiz (one AI call)."""
+    from brain import enrichment as en
+    item = en.explore_concept(app, body.get("concept"))
+    app.commit()
+    return {"item": item}
+
+
 @route("POST", "/api/enrichment/learned")
 def enrichment_learned(app, body):
     """"הועשרתי" on a concept: it moves to the history."""

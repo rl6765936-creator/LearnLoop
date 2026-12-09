@@ -177,6 +177,17 @@ const actions = {
     }
     store.set({ busy: false, enrichment: await api.enrichment() });
   }),
+  exploreConcept: (concept) => guarded(async () => {
+    store.set({ busy: true });
+    try {
+      const r = await api.exploreConcept(concept);
+      store.set({ enrichOpen: r.item.title });
+      toast(`הנה ${r.item.title}`, "success");
+    } catch (e) {
+      toast(e.message === "ai_not_ready" ? "ה-AI לא מחובר כרגע – נסי שוב כשיש אינטרנט" : `לא הצלחתי להסביר את המושג: ${e.message}`, "error");
+    }
+    store.set({ busy: false, enrichment: await api.enrichment() });
+  }),
   answerActivity: (app, answer) => guarded(async () => {
     await api.answerActivity(app, answer);
     toast("נשמר – לא תישאלי על זה שוב", "success");

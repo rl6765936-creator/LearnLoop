@@ -42,6 +42,7 @@ export const api = {
   enrichment: () => call("GET", "/api/enrichment"),
   enrichGeneral: (focus) => call("POST", "/api/enrichment/general", focus ? { focus } : {}),
   likeEnrichment: (title) => call("POST", "/api/enrichment/like", { title }),
+  exploreConcept: (concept) => call("POST", "/api/enrichment/concept", { concept }),
   learnedEnrichment: (title) => call("POST", "/api/enrichment/learned", { title }),
   answerActivity: (app, answer) => call("POST", "/api/activity/questions", { app, answer }),
   // side chat + small project from a whole subject (2026-12)

@@ -35,16 +35,23 @@ def _state(app) -> dict:
     return e
 
 
-def _ask(app, spec: dict) -> list[dict]:
+def _valid_q(q) -> bool:
+    return isinstance(q, dict) and 0 <= q.get("answer_index", -1) < len(q.get("options", []))
+
+
+def _ask(app, spec: dict, max_items: int = ITEMS_PER_CALL) -> list[dict]:
     model = app.supervisor.deps.model
     if not hasattr(model, "enrich"):
         raise ValueError("ai_not_ready")
-    spec = dict(spec, max_items=ITEMS_PER_CALL, language=app.lang, liked=_state(app)["liked"][:15])
-    items = model.enrich(spec)["items"]
+    spec = dict(spec, max_items=max_items, language=app.lang, liked=_state(app)["liked"][:15])
+    items = model.enrich(spec)["items"][:max_items]
     for i in items:                       # a question whose answer index is out of range is dropped
-        q = i.get("question")
-        if q and not 0 <= q.get("answer_index", -1) < len(q.get("options", [])):
+        if "question" in i and not _valid_q(i["question"]):
             i.pop("question")
+        if "quiz" in i:
+            i["quiz"] = [q for q in i["quiz"] if _valid_q(q)]
+            if not i["quiz"]:
+                i.pop("quiz")
     return items
 
 
@@ -95,6 +102,35 @@ def run_general(app, focus: str | None = None) -> list[dict]:
     fresh = [dict(i, at=stamp, **({"focus": focus} if focus else {})) for i in items]
     state["general"] = (fresh + state["general"])[:KEEP]
     return fresh
+
+
+def explore_concept(app, concept: str) -> dict:
+    """A concept she typed (e.g. "A2A"): one deep card – explanation, background, interesting facts,
+    an example and a short quiz. Only the concept's name is sent. Saved with the general items, so
+    "הועשרתי" and the history work the same way."""
+    state = _state(app)
+    concept = str(concept or "").strip()[:120]
+    if not concept:
+        raise ValueError("empty_concept")
+    items = _ask(app, {"scope": "concept", "focus": concept}, max_items=1)
+    if not items:
+        raise ValueError("no_answer")
+    item = dict(items[0], at=app.repo.clock(), concept=concept)
+    state["general"] = ([item] + [i for i in state["general"] if i["title"] != item["title"]])[:KEEP]
+    state["learned"].pop(item["title"], None)   # asked again: back on the page
+    return item
+
+
+def find_item(app, title: str) -> dict | None:
+    state = _state(app)
+    for i in state["general"]:
+        if i["title"] == title:
+            return i
+    for entry in state["subjects"].values():
+        for i in entry["items"]:
+            if i["title"] == title:
+                return i
+    return None
 
 
 def toggle_like(app, title: str) -> dict:

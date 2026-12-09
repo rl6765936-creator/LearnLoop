@@ -178,6 +178,13 @@ def _fake_activity_he(spec: dict) -> dict:
 def fake_enrichment(spec: dict) -> dict:
     """Deterministic enrichment for tests (synthetic)."""
     base = spec.get("focus") or spec.get("subject") or "כללי"
+    if spec.get("scope") == "concept":
+        q = lambda n: {"prompt": f"שאלה {n} על {base}: מה נכון?", "options": ["התשובה הנכונה", "תשובה אחרת", "עוד תשובה"],
+                       "answer_index": 0, "why": "כי זה מה שהמושג אומר."}
+        return {"items": [{"title": base, "explanation": f"{base} הוא מושג לדוגמה. כאן מגיע הסבר קצר וברור.",
+                           "background": f"הרקע של {base}: מאיפה הוא הגיע ואיזו בעיה הוא פותר.",
+                           "facts": [f"עובדה מעניינת ראשונה על {base}.", "עובדה מעניינת שנייה.", "עובדה מעניינת שלישית."],
+                           "example": "example()", "quiz": [q(1), q(2), q(3)]}]}
     shown = set(spec.get("already_shown", []))
     items = [{"title": f"{base}: מושג {i}", "explanation": "הסבר קצר לדוגמה.",
               "question": {"prompt": "מה נכון?", "options": ["א", "ב"], "answer_index": 0, "why": "כי א."}}
@@ -197,7 +204,7 @@ def fake_chat(spec: dict) -> dict:
         return {"reply": "הנה שלושה רעיונות קטנים. אפשר לבחור אחד או לכתוב נושא משלך.",
                 "intent": "none", "suggestions": [{"title": t, "idea": i} for t, i in ideas]}
     last = next((m["text"] for m in reversed(spec.get("messages", [])) if m.get("role") == "user"), "")
-    name = ctx.get("topic") or ctx.get("title") or ctx.get("subject") or "הנושא"
+    name = ctx.get("topic") or ctx.get("concept") or ctx.get("title") or ctx.get("subject") or "הנושא"
     material = (spec.get("material") or [""])[0].strip().replace("\n", " ")[:140]
     if ctx.get("kind") == "project":
         part = (ctx.get("parts") or [{}])[0].get("title", "")

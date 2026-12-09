@@ -7,12 +7,13 @@ import { h } from "./dom.js";
 import { icon } from "./components.js";
 
 const ACCEPT = ".pdf,.docx,.pptx,.xlsx,.txt,.md,.csv,.json,.py,.cs,.java,.js,.ts,.jsx,.tsx,.c,.h,.cpp,.hpp,.sql,.html,.css,.png,.jpg,.jpeg";
-const TITLES = { topic: "שאלה על הנושא", activity: "עזרה בבוחן", project: "שאלה על הפרויקט", add: "הוספה", help: "עוזרת קטנה" };
+const TITLES = { topic: "שאלה על הנושא", activity: "עזרה בבוחן", project: "שאלה על הפרויקט", add: "הוספה", help: "עוזרת קטנה", concept: "שאלות על המושג" };
 const INTROS = {
   topic: "אפשר לבקש הסבר קצר, דוגמה, או בוחן קטן. אני עונה רק ממה שיש בחומר שלך.",
   activity: "השאלות לא ברורות? רוצה שאלות אחרות? כתבי לי. תשובות שכבר נתת נשארות.",
   project: "מה לא ברור בקוד? אפשר לשאול על כל שורה או חלק.",
   help: "היי! אני כאן כדי לעזור לך להתמצא. על מה תרצי לשאול?",
+  concept: "מה עוד מעניין אותך במושג הזה? אפשר לשאול כל שאלה.",
   add: "מה תרצי להוסיף? אפשר לשאול אם יש לך כבר מקצוע, לכתוב שם של מקצוע ולצרף קובץ, או לכתוב \"נושא: …\".",
 };
 const CHIPS = {
@@ -20,6 +21,7 @@ const CHIPS = {
   activity: ["השאלות לא ברורות", "תחליף את השאלות"],
   project: ["מה הרעיון של הפרויקט?", "מה עושה החלק הראשון?"],
   add: ["אילו מקצועות יש לי?"],
+  concept: ["תני דוגמה מהחיים", "במה זה שונה ממה שאני מכירה?", "איפה משתמשים בזה?"],
   help: ["איפה הבחנים?", "איך יוצרים פרויקט?", "איך מוסיפים קובץ?", "מה זה ✓ הכל יובא?"],
 };
 
@@ -172,7 +174,7 @@ export function chatPanel(context, actions, opts = {}) {
   const title = opts.title || TITLES[ctx.kind] || "צ'אט";
   const head = h("div", { class: "chat-head" },
     h("div", { class: "chat-avatar" }, icon("sparkles", 18)),
-    h("div", { class: "chat-tt" }, h("b", {}, title), h("small", {}, opts.subtitle || (ctx.kind === "help" ? "עזרה בניווט באתר" : "תשובות קצרות מהחומר שלך"))),
+    h("div", { class: "chat-tt" }, h("b", {}, title), h("small", {}, opts.subtitle || (ctx.kind === "help" ? "עזרה בניווט באתר" : ctx.kind === "concept" ? ctx.title : "תשובות קצרות מהחומר שלך"))),
     variant === "drawer" ? h("button", { class: "chat-close", type: "button", "aria-label": "לסגור", onclick: () => opts.onClose?.() }, icon("x", 18)) : null);
 
   const panel = h("section", { class: `chat-panel ${variant}${variant === "drawer" ? " glass" : ""}`, role: variant === "drawer" ? "dialog" : "region",

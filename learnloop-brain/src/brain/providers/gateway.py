@@ -27,7 +27,7 @@ from brain.providers.transport import Transport, monotonic_ms
 
 log = logging.getLogger("brain.providers")
 
-DEFAULT_OUTPUT_TOKENS = {"analyze": 4096, "generate_activity": 4096, "grade_answer": 1024, "enrich": 2048, "chat": 1024}
+DEFAULT_OUTPUT_TOKENS = {"analyze": 4096, "generate_activity": 4096, "grade_answer": 1024, "enrich": 3072, "chat": 1024}
 SCHEMA_OF = {"analyze": contracts.ANALYSIS, "generate_activity": contracts.ACTIVITY,
              "grade_answer": contracts.GRADING, "enrich": contracts.ENRICHMENT,
              "chat": contracts.CHAT}
