@@ -130,3 +130,16 @@
 .proj-foot{text-align:center;font-size:12.5px}
 @media (max-width:1100px){.proj-grid{grid-template-columns:1fr}.proj-aside{position:static}}
 @media (prefers-reduced-motion:reduce){.chat-panel.drawer,.chat-msg,.chat-dots i{animation:none}}
+
+/* Home: the help bot sits under achievements, compact */
+.chat-panel.inline.help-bot{min-height:330px;max-height:440px}
+
+/* Floating chat button on every screen */
+.chat-fab{position:fixed;inset-inline-start:auto;left:28px;bottom:28px;z-index:40;width:62px;height:62px;border-radius:22px;border:0;cursor:pointer;
+  display:grid;place-items:center;color:#fff;background:linear-gradient(135deg,#F58EAA,#FF9E7A);
+  box-shadow:0 16px 34px -12px rgba(230,110,140,.7),inset 0 1px 0 rgba(255,255,255,.5);transition:transform .18s}
+.chat-fab:hover{transform:translateY(-3px) rotate(-4deg)}
+.chat-fab::after{content:"";position:absolute;top:9px;right:9px;width:10px;height:10px;border-radius:50%;background:#FFE18A;box-shadow:0 0 0 3px rgba(255,255,255,.75)}
+.chat-fab[hidden]{display:none}
+body:has(.chat-panel.drawer) .chat-fab{display:none}
+@media (prefers-reduced-motion:reduce){.chat-fab{transition:none}.chat-fab:hover{transform:none}}

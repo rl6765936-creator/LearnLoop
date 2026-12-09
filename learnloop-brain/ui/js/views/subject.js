@@ -255,6 +255,24 @@ function quizCard(d, actions) {
       onclick: () => actions.startTrack(d.subject_id) }, `${TRACK_STEPS[tr.step]} על חומר שכבר למדת`, icon("chevron-left", 15)) : null);
 }
 
+// ---------- footer: topics and study files, folded until she opens them ----------
+function fold(d, key, title, note, build) {
+  const set = setOf(opened, d.subject_id);
+  const body = h("div", { class: "sp-fold-body" });
+  const isOpen = set.has(key);
+  if (isOpen) body.append(build());
+  const head = h("button", { class: "sp-fold-head", type: "button", "aria-expanded": String(isOpen) },
+    h("b", {}, title), note ? h("small", {}, note) : null, icon("chevron-down", 18));
+  const el = h("div", { class: `sp-fold${isOpen ? " open" : ""}` }, head, body);
+  head.onclick = () => {
+    const open = !el.classList.contains("open");
+    if (open) { set.add(key); if (!body.childNodes.length) body.append(build()); } else set.delete(key);
+    el.classList.toggle("open", open);
+    head.setAttribute("aria-expanded", String(open));
+  };
+  return el;
+}
+
 export function subjectView(state, actions) {
   const d = state.dashboard;
   if (!d) return h("div", { class: "sp" }, skeleton(), skeleton());
@@ -266,6 +284,10 @@ export function subjectView(state, actions) {
   return h("div", { class: `sp look-${id.color}`, style: look.vars },
     hero(d, id, look, counts, list.length),
     nextCard(state, d, actions),
-    topicsSection(d, actions, events, list),
-    h("div", { class: "sp-row" }, materialsCard(d, actions), projectsCard(d, actions), quizCard(d, actions)));
+    h("div", { class: "sp-row" }, projectsCard(d, actions), quizCard(d, actions)),
+    h("div", { class: "sp-folds" },
+      fold(d, "sec:topics", "נושאים", d.topics.length ? `${d.topics.length} נושאים${list.length > 1 ? ` · ${list.length} פרקים` : ""}` : "",
+        () => topicsSection(d, actions, events, list)),
+      fold(d, "sec:files", "חומרי לימוד", (d.materials || []).length ? `${d.materials.length} קבצים` : "",
+        () => materialsCard(d, actions))));
 }

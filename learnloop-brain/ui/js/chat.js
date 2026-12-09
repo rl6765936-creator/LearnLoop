@@ -7,11 +7,12 @@ import { h } from "./dom.js";
 import { icon } from "./components.js";
 
 const ACCEPT = ".pdf,.docx,.pptx,.xlsx,.txt,.md,.csv,.json,.py,.cs,.java,.js,.ts,.jsx,.tsx,.c,.h,.cpp,.hpp,.sql,.html,.css,.png,.jpg,.jpeg";
-const TITLES = { topic: "שאלה על הנושא", activity: "עזרה בבוחן", project: "שאלה על הפרויקט", add: "הוספה" };
+const TITLES = { topic: "שאלה על הנושא", activity: "עזרה בבוחן", project: "שאלה על הפרויקט", add: "הוספה", help: "עוזרת קטנה" };
 const INTROS = {
   topic: "אפשר לבקש הסבר קצר, דוגמה, או בוחן קטן. אני עונה רק ממה שיש בחומר שלך.",
   activity: "השאלות לא ברורות? רוצה שאלות אחרות? כתבי לי. תשובות שכבר נתת נשארות.",
   project: "מה לא ברור בקוד? אפשר לשאול על כל שורה או חלק.",
+  help: "היי! אני כאן כדי לעזור לך להתמצא. על מה תרצי לשאול?",
   add: "מה תרצי להוסיף? אפשר לשאול אם יש לך כבר מקצוע, לכתוב שם של מקצוע ולצרף קובץ, או לכתוב \"נושא: …\".",
 };
 const CHIPS = {
@@ -19,6 +20,7 @@ const CHIPS = {
   activity: ["השאלות לא ברורות", "תחליף את השאלות"],
   project: ["מה הרעיון של הפרויקט?", "מה עושה החלק הראשון?"],
   add: ["אילו מקצועות יש לי?"],
+  help: ["איפה הבחנים?", "איך יוצרים פרויקט?", "איך מוסיפים קובץ?", "מה זה ✓ הכל יובא?"],
 };
 
 export function chatPanel(context, actions, opts = {}) {
@@ -80,6 +82,11 @@ export function chatPanel(context, actions, opts = {}) {
     if (!action) return;
     const box = msgEl.querySelector(".chat-bubble");
     if (action.type === "activity_updated") actions.reloadActivity(action.activity_id);
+    if (action.type === "go" || action.type === "open_subject") {        // help bot: a button to the right place
+      box.append(h("div", { class: "chat-actions" }, h("button", { class: "btn sm", type: "button",
+        onclick: () => (action.type === "go" ? actions.go(action.view) : actions.openSubject(action.subject_id)) },
+        action.label, " ", icon("arrow-left", 16))));
+    }
     if (action.type === "offer_quiz") {
       box.append(h("div", { class: "chat-actions" }, h("button", { class: "btn sm", type: "button",
         onclick: () => actions.startActivity(action.topic_id, "quiz", "learn") }, "לפתוח בוחן קצר", " ", icon("arrow-left", 16))));
@@ -165,7 +172,7 @@ export function chatPanel(context, actions, opts = {}) {
   const title = opts.title || TITLES[ctx.kind] || "צ'אט";
   const head = h("div", { class: "chat-head" },
     h("div", { class: "chat-avatar" }, icon("sparkles", 18)),
-    h("div", { class: "chat-tt" }, h("b", {}, title), h("small", {}, opts.subtitle || "תשובות קצרות מהחומר שלך")),
+    h("div", { class: "chat-tt" }, h("b", {}, title), h("small", {}, opts.subtitle || (ctx.kind === "help" ? "עזרה בניווט באתר" : "תשובות קצרות מהחומר שלך"))),
     variant === "drawer" ? h("button", { class: "chat-close", type: "button", "aria-label": "לסגור", onclick: () => opts.onClose?.() }, icon("x", 18)) : null);
 
   const panel = h("section", { class: `chat-panel ${variant}${variant === "drawer" ? " glass" : ""}`, role: variant === "drawer" ? "dialog" : "region",

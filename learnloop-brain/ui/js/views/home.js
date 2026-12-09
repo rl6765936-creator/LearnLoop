@@ -2,6 +2,7 @@
 import { h } from "../dom.js";
 import { bar, colorOf, countStates, emptyState, grad, icon, iconTile, identityOf, mono, ORDER, primaryButton, sectionHead, stateBar,
   stateLegend, statePill, textLink } from "../components.js";
+import { chatPanel } from "../chat.js";
 import { greeting, hebrewDate, longDate, percent, shabbatLine, STATE_LABELS, TYPE_LABELS } from "../format.js";
 
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
@@ -175,6 +176,15 @@ function achievements(state, actions, days) {
           h("span", {}, "חוזקות יופיעו כאן כשיש מספיק ראיות מהתשובות שלך")));
 }
 
+// A small, friendly help bot that knows its way around the site (fixed answers, no AI call).
+// One conversation while the app is open, kept across re-renders.
+let helpPanel = null;
+function helpBot(actions) {
+  helpPanel ||= chatPanel({ kind: "help" }, actions, { variant: "inline", subtitle: "עזרה בניווט באתר" });
+  helpPanel.classList.add("help-bot");
+  return helpPanel;
+}
+
 export function homeView(state, actions, extra = {}) {
   const days = extra.learningDays || 0;
   return h("div", { class: "grid" },
@@ -182,5 +192,5 @@ export function homeView(state, actions, extra = {}) {
       h("div", { class: "hero solo" }, greet(state, actions)),
       snapshot(state, actions, days),
       h("div", { class: "home-next" }, continueCard(state, actions))),
-    h("div", { class: "col" }, achievements(state, actions, days)));
+    h("div", { class: "col" }, achievements(state, actions, days), helpBot(actions)));
 }

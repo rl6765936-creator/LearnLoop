@@ -45,6 +45,7 @@ async function refresh() {
   subjects.forEach((s) => {
     const o = byId.get(s.id);
     s.topicsCache = o ? o.topics : [];
+    s.yearA = Boolean(o && o.year_a);                   // year A: one comprehensive quiz, not one per topic
     s.mastery = s.mastery_percent === null || s.mastery_percent === undefined ? null : s.mastery_percent / 100;   // computed by the server
     s.learningDays = o ? o.learning_days : [];          // days with answers (not material that was read)
     s.projectCache = o ? o.project_progress || null : null;
@@ -313,6 +314,20 @@ function render(state) {
 }
 
 store.subscribe(render);
+actions.rerender = () => render(store.get());
+
+// A small chat button on every screen (2026-12). It opens the chat that fits where she is:
+// the running quiz, the open project, or the help bot for finding her way.
+const chatFab = h("button", { class: "chat-fab", type: "button", "aria-label": "צ'אט", title: "צ'אט" }, icon("message-circle", 24));
+chatFab.onclick = () => {
+  const st = store.get();
+  if (st.view === "activity" && st.activity && st.activity.id) actions.openChat({ kind: "activity", id: st.activity.id });
+  else if (st.view === "project" && st.project && st.project.id) actions.openChat({ kind: "project", id: st.project.id });
+  else actions.openChat({ kind: "help" });
+};
+document.body.append(chatFab);
+store.subscribe((st) => { chatFab.hidden = st.view === "home"; });    // home has the help bot on the page
+chatFab.hidden = store.get().view === "home";          // local UI choices (e.g. which subject is open)
 api.system().then((s) => {           // the badge tells honestly which mode is running
   $("mode-badge").textContent = s.mode === "live" ? "הנתונים שלך · מוצפן במחשב" : "מצב הדגמה · נתונים מומצאים";
   $("mode-badge").classList.toggle("live", s.mode === "live");
