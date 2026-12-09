@@ -172,7 +172,7 @@ export function chatPanel(context, actions, opts = {}) {
   const title = opts.title || TITLES[ctx.kind] || "צ'אט";
   const head = h("div", { class: "chat-head" },
     h("div", { class: "chat-avatar" }, icon("sparkles", 18)),
-    h("div", { class: "chat-tt" }, h("b", {}, title), h("small", {}, opts.subtitle || "תשובות קצרות מהחומר שלך")),
+    h("div", { class: "chat-tt" }, h("b", {}, title), h("small", {}, opts.subtitle || (ctx.kind === "help" ? "עזרה בניווט באתר" : "תשובות קצרות מהחומר שלך"))),
     variant === "drawer" ? h("button", { class: "chat-close", type: "button", "aria-label": "לסגור", onclick: () => opts.onClose?.() }, icon("x", 18)) : null);
 
   const panel = h("section", { class: `chat-panel ${variant}${variant === "drawer" ? " glass" : ""}`, role: variant === "drawer" ? "dialog" : "region",
