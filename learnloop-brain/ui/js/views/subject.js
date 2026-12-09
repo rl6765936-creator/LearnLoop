@@ -114,12 +114,41 @@ function chatButton(actions, topicId, label = "צ'אט על הנושא") {
     onclick: (e) => { e.stopPropagation(); actions.openChat({ kind: "topic", id: topicId }); } }, icon("message-circle", 16));
 }
 
+// "משחק" on a topic: a click turns it into the two card games to choose from
+function gameButton(actions, topicId) {
+  if (typeof actions.startGame !== "function") return null;
+  const btn = h("button", { class: "sp-quiz", type: "button", title: "משחק מהנושא" }, icon("puzzle", 14), "משחק");
+  btn.onclick = (e) => {
+    e.stopPropagation();
+    btn.replaceWith(h("span", { class: "sp-gamepick" },
+      h("button", { class: "sp-quiz", type: "button", onclick: () => actions.startGame(topicId, "memory") }, "זיכרון"),
+      h("button", { class: "sp-quiz", type: "button", onclick: () => actions.startGame(topicId, "dobble") }, "דאבל")));
+  };
+  return btn;
+}
+
+// ---------- games card: pick a topic, then memory or Dobble-style ----------
+function gamesCard(d, actions) {
+  if (typeof actions.startGame !== "function" || !d.topics.length) return null;
+  const rank = (t) => ATTENTION.indexOf(statusOf(t));
+  const sorted = [...d.topics].sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name));
+  const sel = h("select", { class: "sp-select", "aria-label": "נושא למשחק" },
+    sorted.slice(0, 200).map((t) => h("option", { value: t.id }, t.name)));
+  return h("section", { class: "sp-card glass" },
+    h("div", { class: "sp-sh" }, h("h3", {}, "משחקים")),
+    h("p", { class: "sp-note" }, "לומדים מושגים בכיף: בוחרים נושא ומשחקים."),
+    sel,
+    h("div", { class: "sp-btns" },
+      h("button", { class: "sp-act primary", type: "button", onclick: () => actions.startGame(sel.value, "memory") }, icon("sparkles", 17), "משחק זיכרון"),
+      h("button", { class: "sp-act", type: "button", onclick: () => actions.startGame(sel.value, "dobble") }, icon("puzzle", 17), "דאבל")));
+}
+
 function topicChip(d, t, st, actions, events) {
   const quiz = !d.year_a && st !== "understood"
     ? h("button", { class: "sp-quiz", type: "button", title: "בוחן קצר על הנושא",
       onclick: () => actions.startActivity(t.id, "quiz", st === "reinforce" ? "reinforce" : "learn") }, "בוחן") : null;
   return h("li", { class: `sp-chip st-${st}`, id: `topic-${t.id}`, "data-glow": events.completed.has(t.id) ? "" : null },
-    h("bdi", { class: "nm" }, t.name), quiz, chatButton(actions, t.id));
+    h("bdi", { class: "nm" }, t.name), quiz, gameButton(actions, t.id), chatButton(actions, t.id));
 }
 
 // Inside an open chapter: one short row per status, the label once (not on every topic)
@@ -242,7 +271,6 @@ function quizCard(d, actions) {
   const rank = (t) => ATTENTION.indexOf(statusOf(t));
   const target = [...d.topics].filter((t) => statusOf(t) !== "understood").sort((a, b) => rank(a) - rank(b))[0]
     || [...d.topics].sort((a, b) => (a.score ?? 0) - (b.score ?? 0))[0];
-  const game = d.topics.find((t) => t.state === "understood" || t.state === "reinforce");
   const tr = d.completed_track;
   return h("section", { class: "sp-card sp-quizcard glass" },
     h("div", { class: "sp-sh" }, h("h3", {}, "בחנים"), target ? chatButton(actions, target.id) : null),
@@ -250,7 +278,7 @@ function quizCard(d, actions) {
     target ? h("div", { class: "sp-btns" },
       h("button", { class: "sp-act primary", type: "button",
         onclick: () => actions.startActivity(target.id, "quiz", target.state === "reinforce" ? "reinforce" : "learn") }, icon("list-checks", 17), "עוד בוחן"),
-      game ? h("button", { class: "sp-act", type: "button", onclick: () => actions.startActivity(game.id, "game", "reinforce") }, icon("puzzle", 17), "משחק") : null) : null,
+      null) : null,
     tr && tr.step !== "waiting" && TRACK_STEPS[tr.step] ? h("button", { class: "sp-link", type: "button",
       onclick: () => actions.startTrack(d.subject_id) }, `${TRACK_STEPS[tr.step]} על חומר שכבר למדת`, icon("chevron-left", 15)) : null);
 }
@@ -284,7 +312,7 @@ export function subjectView(state, actions) {
   return h("div", { class: `sp look-${id.color}`, style: look.vars },
     hero(d, id, look, counts, list.length),
     nextCard(state, d, actions),
-    h("div", { class: "sp-row" }, projectsCard(d, actions), quizCard(d, actions)),
+    h("div", { class: "sp-row" }, projectsCard(d, actions), quizCard(d, actions), gamesCard(d, actions)),
     h("div", { class: "sp-folds" },
       fold(d, "sec:topics", "נושאים", d.topics.length ? `${d.topics.length} נושאים${list.length > 1 ? ` · ${list.length} פרקים` : ""}` : "",
         () => topicsSection(d, actions, events, list)),

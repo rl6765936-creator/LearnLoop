@@ -112,6 +112,11 @@ const actions = {
     store.set({ view: "activity", activity: await api.startActivity(topicId, type, purpose), feedback: {}, result: null,
       activitySubject: subjectOfTopic(topicId) });
   }),
+  startGame: (topicId, style) => guarded(async () => {        // memory / dobble card games (2026-12)
+    store.set({ view: "activity", activity: await api.startActivity(topicId, "game", "learn", style), feedback: {}, result: null,
+      activitySubject: subjectOfTopic(topicId) });
+  }),
+  checkPair: (itemId, left, right) => api.checkPair(store.get().activity.id, itemId, left, right).then((r) => r.match),
   answer: (itemId, answer) => guarded(async () => {
     const fb = await api.answer(store.get().activity.id, itemId, answer);
     store.set((s) => ({ feedback: { ...s.feedback, [itemId]: fb } }));

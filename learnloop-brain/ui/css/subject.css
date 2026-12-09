@@ -165,3 +165,6 @@
 .sp-fold.open .sp-fold-body{display:block}
 .sp-fold-body > section{box-shadow:none;background:transparent;border:0;backdrop-filter:none}
 .sp-fold-body .sp-sh h3{display:none}
+.sp-gamepick{display:inline-flex;gap:4px}
+.sp-select{width:100%;margin:4px 0 12px;font:inherit;font-size:14px;padding:9px 12px;border-radius:12px;border:1px solid rgba(81,65,109,.15);background:rgba(255,255,255,.75);color:var(--ink)}
+.sp-chip .sp-quiz{grid-auto-flow:column;gap:3px}

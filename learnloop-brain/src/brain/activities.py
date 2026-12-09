@@ -27,6 +27,9 @@ from brain.i18n import msg, t
 from brain.settings import Settings
 
 TYPES = ("quiz", "game", "project", "summary", "challenge")
+GAME_STYLES = ("memory", "dobble", "match")
+GAME_RULE = ("Write exactly ONE item of kind match with 6-8 pairs [term, meaning] from the topic. Both sides SHORT "
+             "(term up to 3 words, meaning up to 8 words) so they fit on small cards; all meanings clearly different.")
 # spec §19: reinforcement adapted to the type of mistake [mapping: ASSUMPTION]
 MISTAKE_ROUTE = {"misconception": ("summary", "rec.mistake_misconception"),
                  "incomplete": ("challenge", "rec.mistake_incomplete"),
@@ -235,9 +238,17 @@ class ActivityService:
         return (self._now() - datetime.fromisoformat(max(dates))).total_seconds() / 86400
 
     # ---------------------------------------------------------------- lifecycle
-    def create(self, topic_id: str, activity_type: str, purpose: str = "learn") -> Activity:
+    def create(self, topic_id: str, activity_type: str, purpose: str = "learn",
+               game_style: str | None = None) -> Activity:
         if activity_type not in TYPES:
             raise ActivityError("unknown activity type")
+        if game_style is not None:
+            if activity_type != "game" or game_style not in GAME_STYLES:
+                raise ActivityError("unknown game style")
+            # Card games (2026-12): memory / Dobble-style are played on the same "match" pairs, so
+            # her first choice for every term is the answer that is graded – nothing new to trust.
+            return self._create([topic_id], "game", purpose,
+                                extra={"game_style": game_style, "max_items": 1, "game_rule": GAME_RULE})
         return self._create([topic_id], activity_type, purpose)
 
     def _create(self, topic_ids: list[str], activity_type: str, purpose: str, extra: dict | None = None) -> Activity:
@@ -273,6 +284,8 @@ class ActivityService:
         for item in content["items"]:
             if item["kind"] == "multiple_choice" and item["answer_index"] >= len(item["options"]):
                 raise ActivityError("model proposed an invalid answer index")
+        if extra and extra.get("game_style"):
+            content["game_style"] = extra["game_style"]
         activity = Activity(self.repo.new_id("act"), activity_type, purpose, subject.id, list(topic_ids),
                             content, created_at=self.repo.clock())
         self.repo.activities[activity.id] = activity
@@ -310,6 +323,8 @@ class ActivityService:
             spec["mini_project"] = True
         if a.content.get("code"):
             spec["code"] = a.content["code"][:4000]
+        if a.content.get("game_style"):
+            spec["game_style"], spec["game_rule"] = a.content["game_style"], GAME_RULE
         content = self._generate(spec)
         new_items, used = [], {it["id"] for it in answered}
         for item in content["items"][: len(open_items)]:
@@ -454,9 +469,20 @@ class ActivityService:
                 out["code_parts"] = a.content["code_parts"]
         if a.content.get("summary_text"):
             out["summary_text"] = a.content["summary_text"]
+        if a.content.get("game_style"):
+            out["game_style"] = a.content["game_style"]
         return out
 
     # ---------------------------------------------------------------- helpers
+    def check_pair(self, activity_id: str, item_id: str, left: str, right: str) -> bool:
+        """Card games: is this card pair a match? Read-only – grading uses her first choices,
+        sent at the end as a normal match answer."""
+        a = self._get(activity_id, ("in_progress",))
+        item = next((it for it in a.content["items"] if it["id"] == item_id and it["kind"] == "match"), None)
+        if item is None:
+            raise ActivityError("unknown item")
+        return [left, right] in [list(p) for p in item["pairs"]]
+
     def _get(self, activity_id: str, allowed: tuple) -> Activity:
         a = self.repo.activities.get(activity_id)
         if a is None:

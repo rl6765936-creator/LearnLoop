@@ -153,6 +153,7 @@ _FILLER = ("האם", "יש לי", "כבר", "את", "המקצוע", "מקצוע"
            "תוסיפי", "תוסיף", "חדש", "של", "על", "לי", "בבקשה", "אני רוצה", "רוצה", "קובץ", "ל")
 LIST_PHRASES = ("אילו מקצועות", "איזה מקצועות", "מה המקצועות", "המקצועות שלי", "רשימת", "מה אפשר")
 LIST_WORDS = {"שלום", "היי", "הי", "תודה", "עזרה", "help", "hi"}
+_LEARNED = re.compile(r"למדתי\s+(?:היום\s+)?(?:על\s+)?(?:ה?נושא\s+|את\s+)?(?P<name>.+?)(?:\s+ב[-־]?\s*(?P<subj>[^\s].*?))?\s*[.!]?$")
 _TOPIC = re.compile(r"^\s*(?:להוסיף\s+|תוסיפי\s+|תוסיף\s+|הוסיפי\s+)?נושא(?:\s+חדש)?\s*[:\-–]?\s*(?P<name>.+)$")
 
 
@@ -219,6 +220,22 @@ def add_reply(app, context: dict, messages) -> dict:
     text = messages[-1]["text"]
     chosen = context.get("subject_id") if context.get("subject_id") in app.repo.subjects else None
     new_subject = str(context.get("new_subject") or "").strip()[:80] or None
+    learned = _LEARNED.search(text)                 # "היום למדתי נושא A2A ב-AI": one sentence is enough
+    if learned and not _TOPIC.match(text):
+        name = learned.group("name").strip(" \"'״׳")[:120]
+        subj_text = (learned.group("subj") or "").strip(" .!?")
+        subject = match_subject(app, subj_text)[0] if subj_text else None
+        if subject is None and not subj_text and chosen:
+            subject = app.repo.subjects[chosen]
+        if name and subject is not None:
+            out = uploads.add_topic(app, {"name": name, "subject_id": subject.id, "new_subject": None})
+            return {"reply": (f"כל הכבוד! הוספתי את הנושא \"{name}\" למקצוע {subject.name}. "
+                              "אפשר לצרף קובץ עליו, ואז הבחנים ייבנו מהחומר שלך." if out["created"]
+                              else f"הנושא \"{name}\" כבר קיים במקצוע {subject.name}."),
+                    "action": {"type": "topic_added", "subject_id": out["subject_id"], "topic_id": out["topic_id"]}}
+        if name:
+            return {"reply": f"לאיזה מקצוע להוסיף את הנושא \"{name}\"? בחרי מקצוע, ואז כתבי \"נושא: {name}\".",
+                    "action": {"type": "choices", "subjects": _subjects_list(app)}}
     topic = _TOPIC.match(text)
     if topic:
         name = topic.group("name").strip()[:120]
@@ -257,7 +274,8 @@ HELP = [
      "פרויקט קטן יוצרים בדף של מקצוע, בכפתור \"יצירת פרויקט קטן\". בוחרים נושא או מקבלים הצעות, "
      "מקבלים קוד עם הסבר לכל שורה, ובסוף בוחן הבנה קצר. כל הפרויקטים שלך מרוכזים ב\"פרויקטים\"."),
     (("בוחן", "בחנים", "פעילות", "פעילויות", "משחק", "תרגול"), "activities",
-     "כל הבחנים והפעילויות מכל המקצועות נמצאים ב\"בחנים ופעילויות\". בתוך מקצוע יש גם כפתור \"עוד בוחן\"."),
+     "כל הבחנים והפעילויות מכל המקצועות נמצאים ב\"בחנים ופעילויות\". בתוך מקצוע יש גם כפתור \"עוד בוחן\", "
+     "וכרטיס \"משחקים\" עם משחק זיכרון ודאבל."),
     (("הוסיף", "הוספה", "להוסיף", "קובץ", "להעלות", "העלאה"), "add",
      "בכפתור \"הוספה\" למעלה יש צ'אט: כותבים שם של מקצוע ומצרפים קובץ עם האטב, או כותבים \"נושא: …\"."),
     (("השתנה", "יובא", "ייבוא", "נלקח", "לקח", "וי", "✓"), "changes",

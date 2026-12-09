@@ -361,8 +361,9 @@ class LearnLoopApp:
     def next_step(self, subject_id: str | None = None) -> dict | None:
         return self.activities.recommend(subject_id)
 
-    def start_activity(self, topic_id: str, activity_type: str, purpose: str = "learn") -> dict:
-        return self.activities.start(self.activities.create(topic_id, activity_type, purpose).id)
+    def start_activity(self, topic_id: str, activity_type: str, purpose: str = "learn",
+                       game_style: str | None = None) -> dict:
+        return self.activities.start(self.activities.create(topic_id, activity_type, purpose, game_style).id)
 
     def start_track(self, subject_id: str, activity_type: str | None = None) -> dict:
         """The due step of the completed-material track (spec §21): broad quiz, project/activity,
