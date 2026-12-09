@@ -261,6 +261,15 @@ def enrichment_general(app, body):
     return {"items": items}
 
 
+@route("POST", "/api/enrichment/concept")
+def enrichment_concept(app, body):
+    """A concept she typed: one deep card with background, facts and a short quiz (one AI call)."""
+    from brain import enrichment as en
+    item = en.explore_concept(app, body.get("concept"))
+    app.commit()
+    return {"item": item}
+
+
 @route("POST", "/api/enrichment/learned")
 def enrichment_learned(app, body):
     """"הועשרתי" on a concept: it moves to the history."""
@@ -277,6 +286,24 @@ def enrichment_like(app, body):
     out = en.toggle_like(app, body.get("title"))
     app.commit()
     return out
+
+
+@route("GET", "/api/enrichment/today")
+def enrichment_today(app, body):
+    """"מושג היום" on the home page: one concept a day from her enrichment items (one AI call a day at most)."""
+    from brain import today_weekly
+    before = repr(app.enrichment.get("today"))
+    out = today_weekly.concept_of_day(app)
+    if repr(app.enrichment.get("today")) != before:     # saved only when today's choice changed
+        app.commit()
+    return out
+
+
+@route("GET", "/api/weekly")
+def weekly(app, body):
+    """Short weekly summary from her own answers only (no AI call)."""
+    from brain import today_weekly
+    return today_weekly.weekly_summary(app)
 
 
 @route("POST", "/api/uploads")
@@ -355,3 +382,61 @@ def subject_import_status(app, body, sid):
 def imported(app, body):
     """Subjects that came from the Collector, with 'everything imported' status (names, counts, dates)."""
     return {"subjects": app.imported_subjects()}
+
+
+# ---- quick practice per subject (2026-12-09, drill.py): race against the clock + flashcards. For fun only.
+@route("GET", r"/api/subjects/(?P<sid>[\w-]+)/concepts")
+def subject_concepts(app, body, sid):
+    """The subject's term/meaning pairs, collected from what the app already has (no AI call)."""
+    from brain import drill
+    return drill.concepts(app, sid)
+
+
+@route("POST", r"/api/subjects/(?P<sid>[\w-]+)/concepts")
+def subject_concepts_build(app, body, sid):
+    """The button "להכין מושגים": a few short pairs for the subject's topics (one small AI call, names only)."""
+    from brain import drill
+    out = drill.build_glossary(app, sid)
+    app.commit()
+    return out
+
+
+@route("POST", r"/api/subjects/(?P<sid>[\w-]+)/race")
+def subject_race(app, body, sid):
+    """End of a race: her personal best for the subject. Not evidence, does not change mastery."""
+    from brain import drill
+    out = drill.record_race(app, sid, body.get("score"))
+    app.commit()
+    return out
+
+
+# ---------------------------------------------------------------- badges (badges.py, 2026-12-09)
+@route("GET", "/api/badges")
+def badges_overview(app, body):
+    """Honest badges from her own answers, quizzes, mastery history and study days. Display only."""
+    from brain import badges
+    return badges.overview(app)
+
+
+@route("POST", "/api/badges/seen")
+def badges_seen(app, body):
+    """The earned badges she has seen (additive), so a new one is celebrated only once."""
+    from brain import badges
+    out = badges.mark_seen(app, body.get("ids"))
+    app.commit()
+    return out
+
+
+# ---------------------------------------------------------------- think games (think.py, 2026-12-09)
+@route("POST", "/api/explain")
+def explain_back(app, body):
+    """"הסבירי לי": feedback on her short explanation of a topic/concept. Feedback only – no mastery, not saved."""
+    from brain import think
+    return think.explain(app, body)
+
+
+@route("POST", "/api/findbug")
+def find_bug(app, body):
+    """"מצאי את הבאג": a short snippet with exactly one mistake, for a topic or concept. Not saved."""
+    from brain import think
+    return think.find_bug(app, body)

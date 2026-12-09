@@ -3,6 +3,7 @@
 import { h } from "../dom.js";
 import { emptyState, icon, iconTile, identityOf, mono, statePill, subjectVars } from "../components.js";
 import { percent } from "../format.js";
+import { quickPractice } from "./drill.js";
 
 const LOOK = { reinforce: ["target", "pink"], learning: ["braces", "butter"], new: ["sparkles", "sky"], understood: ["rotate-ccw", "teal"] };
 const RANK = { reinforce: 0, learning: 1, new: 2, understood: 3 };
@@ -33,14 +34,16 @@ function subjectQuizzes(sub, actions) {
   if (sub.yearA) {
     return h("section", { class: "panel glass qz-open", style: subjectVars(id) }, head,
       h("p", { class: "note" }, "כאן אין בוחן לכל נושא. הבוחן המקיף, והבוחן על מה שחלש, נמצאים בדף של המקצוע."),
-      h("button", { class: "btn", type: "button", onclick: () => actions.openSubject(sub.id) }, "לבוחן המקיף ", icon("arrow-left", 16)));
+      h("button", { class: "btn", type: "button", onclick: () => actions.openSubject(sub.id) }, "לבוחן המקיף ", icon("arrow-left", 16)),
+      quickPractice(sub.id, actions, "in-panel"));
   }
   return h("section", { class: "panel glass qz-open", style: subjectVars(id) }, head,
     open.length ? open.map((t) => quizRow(t, actions)) : h("p", { class: "note" }, "אין בחנים שמחכים. כל הנושאים הובנו."),
     learned.length ? (showLearned
       ? [h("div", { class: "qz-sep" }, "נושאים שהובנו, לחזרה"), learned.map((t) => quizRow(t, actions))]
       : h("button", { class: "qz-more", type: "button", onclick: () => { showLearned = true; actions.rerender(); } },
-          `להציג גם ${learned.length} נושאים שהובנו`)) : null);
+          `להציג גם ${learned.length} נושאים שהובנו`)) : null,
+    quickPractice(sub.id, actions, "in-panel"));
 }
 
 // Subject tiles: only the logo and the name. A click opens (or closes) that subject below.
@@ -56,11 +59,9 @@ export function activitiesView(state, actions) {
   const subs = state.subjects.filter((s) => waitingCount(s) > 0);
   const chosen = state.subjects.find((s) => s.id === openId);
   return h("div", { class: "vstack", style: { gap: "20px" } },
-    h("header", { class: "page-head" }, h("h1", {}, "בחנים ופעילויות"),
+    h("header", { class: "page-head" }, h("h1", {}, "בחנים"),
       h("p", {}, "רק מקצועות שיש בהם בחנים שמחכים לך. לחיצה על מקצוע מציגה את הבחנים שלו.")),
     subs.length ? subjectTiles(subs, openId, (id) => { openId = id; showLearned = false; actions.rerender(); })
       : h("div", { class: "glass card" }, emptyState("אין בחנים שמחכים", "כשיהיה נושא שכדאי לבדוק, המקצוע שלו יופיע כאן.", null, "list-checks", "butter")),
-    chosen ? subjectQuizzes(chosen, actions) : null,
-    h("button", { class: "enrich-link glass", type: "button", onclick: () => actions.go("enrichment") }, iconTile("sparkles", "peach"),
-      h("span", { class: "tx" }, h("b", {}, "העשרה"), h("span", {}, "מושגים חדשים שכדאי להכיר – פעם בשבוע, ובכל רגע בלחיצה")), icon("chevron-left", 18)));
+    chosen ? subjectQuizzes(chosen, actions) : null);
 }

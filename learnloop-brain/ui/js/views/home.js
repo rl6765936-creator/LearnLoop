@@ -3,6 +3,7 @@ import { h } from "../dom.js";
 import { bar, colorOf, countStates, emptyState, grad, icon, iconTile, identityOf, mono, ORDER, primaryButton, sectionHead, stateBar,
   stateLegend, statePill, textLink } from "../components.js";
 import { chatPanel } from "../chat.js";
+import { todayCard } from "./today_weekly.js";
 import { greeting, hebrewDate, longDate, percent, shabbatLine, STATE_LABELS, TYPE_LABELS } from "../format.js";
 
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
@@ -21,10 +22,8 @@ function greet(state, actions) {
   return h("div", { class: "greet" },
     h("div", { class: "date" }, longDate(), heb ? ` · ${heb}` : ""),
     h("h1", {}, `${greeting()},`, h("br"), h("em", {}, shabbatLine())),
-    h("p", {}, "כאן רק תמונת המצב שלך. המקצועות, הבחנים והפעילויות מחכים בכרטיסיות בצד."),
-    waiting ? h("div", { class: "plan" },
-      h("div", { role: "button", tabindex: "0", style: { cursor: "pointer" }, onclick: () => actions.go("approvals") },
-        icon("inbox"), plural(waiting, "החלטה ממתינה", "החלטות ממתינות"))) : null);
+    h("p", {}, "הצעד הבא שלך מחכה למטה. כל השאר נפתח בלחיצה."),
+    null);
 }
 
 // <div class="cont glass"> – "continue learning", the one tinted card of the screen
@@ -178,19 +177,31 @@ function achievements(state, actions, days) {
 
 // A small, friendly help bot that knows its way around the site (fixed answers, no AI call).
 // One conversation while the app is open, kept across re-renders.
-let helpPanel = null;
-function helpBot(actions) {
-  helpPanel ||= chatPanel({ kind: "help" }, actions, { variant: "inline", subtitle: "עזרה בניווט באתר" });
-  helpPanel.classList.add("help-bot");
-  return helpPanel;
+// Calm home (2026-12-09): the greeting and ONE main action. Everything else sits behind a quiet heading.
+const homeOpen = new Set();
+function homeFold(key, iconName, title, note, build) {
+  const body = h("div", { class: "sp-fold-body" });
+  const isOpen = homeOpen.has(key);
+  if (isOpen) body.append(build());
+  const head = h("button", { class: "sp-fold-head", type: "button", "aria-expanded": String(isOpen) },
+    h("span", { class: "sp-fold-ic" }, icon(iconName, 18)), h("b", {}, title), note ? h("small", {}, note) : null, icon("chevron-down", 18));
+  const el = h("div", { class: `sp-fold${isOpen ? " open" : ""}` }, head, body);
+  head.onclick = () => {
+    const open = !el.classList.contains("open");
+    if (open) { homeOpen.add(key); if (!body.childNodes.length) body.append(build()); } else homeOpen.delete(key);
+    el.classList.toggle("open", open);
+    head.setAttribute("aria-expanded", String(open));
+  };
+  return el;
 }
 
 export function homeView(state, actions, extra = {}) {
   const days = extra.learningDays || 0;
-  return h("div", { class: "grid" },
-    h("div", { class: "col" },
-      h("div", { class: "hero solo" }, greet(state, actions)),
-      snapshot(state, actions, days),
-      h("div", { class: "home-next" }, continueCard(state, actions))),
-    h("div", { class: "col" }, achievements(state, actions, days), helpBot(actions)));
+  return h("div", { class: "calm-home" },
+    greet(state, actions),
+    h("div", { class: "home-next" }, continueCard(state, actions)),
+    h("div", { class: "sp-folds calm-folds" },
+      homeFold("today", "lightbulb", "מושג היום", "משהו קטן ומעניין", () => todayCard(state, actions) || h("p", { class: "note" }, "עוד אין מושג להיום.")),
+      homeFold("snap", "chart-no-axes-column", "תמונת מצב", "", () => snapshot(state, actions, days)),
+      homeFold("ach", "trophy", "הישגים", "", () => achievements(state, actions, days))));
 }

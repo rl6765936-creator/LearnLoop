@@ -6,6 +6,8 @@ import { bar, countStates, stateGlyph, emptyState, icon, iconTile, identityOf, m
   subjectVars, textLink } from "../components.js";
 import { percent, STATE_LABELS } from "../format.js";
 import { badges, stateTotals, subjectCard, weekBars, workHours } from "./home.js";
+import { weeklyCard } from "./today_weekly.js";
+import { badgeCollection } from "./badges.js";
 
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const page = (title, text, ...children) => h("div", { class: "vstack", style: { gap: "20px" } },
@@ -61,6 +63,7 @@ export function progressView(state, actions, extra = {}) {
   const total = ORDER.reduce((n, k) => n + counts[k], 0);
   const hours = workHours(state);
   return page("התקדמות ושליטה", "איפה כל מקצוע עומד לפי ארבעת מצבי הידע. ההערכה מבוססת רק על התשובות שלך.",
+    weeklyCard(state, actions),
     h("div", { class: "snap glass" },
       sectionHead("מפת השליטה שלך", null, "h3", plural(total, "נושא", "נושאים")),
       stateBar(counts, "big"), stateLegend(counts),
@@ -84,8 +87,9 @@ export function progressView(state, actions, extra = {}) {
 // Achievements and strengths: badges from evidence and the strengths the server found
 export function achievementsView(state, actions, extra = {}) {
   const list = state.strengths || [];
-  return page("הישגים וחוזקות", "הישגים מגיעים רק מראיות: נושאים שהובנו, פרויקטים שהושלמו וימי למידה. בלי נקודות ובלי רצפים.",
-    h("div", { class: "ach glass" }, sectionHead("הישגים", null, "h3"), badges(state, extra.learningDays || 0)),
+  return page("הישגים וחוזקות", "כל תג מגיע רק מהתשובות שלך: בחנים, נושאים שהובנו וימי למידה. בלי נקודות, ותג שהושג נשאר שלך.",
+    badgeCollection(state.badgeData)
+      || h("div", { class: "ach glass" }, sectionHead("הישגים", null, "h3"), badges(state, extra.learningDays || 0)),
     h("div", { class: "ach glass" }, sectionHead("חוזקות לפי הראיות", null, "h3"),
       list.length ? list.map((x) => h("div", { class: "str" },
         h("span", { class: "m" }, icon("trending-up", 16)), h("span", {}, x.text),

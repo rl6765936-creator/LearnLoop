@@ -9,7 +9,12 @@
   <link rel="stylesheet" href="/css/screens.css?v=5">
   <link rel="stylesheet" href="/css/subject.css?v=1">
   <link rel="stylesheet" href="/css/chat.css?v=1">
-  <script type="module" src="/js/main.js?v=5"></script>
+  <link rel="stylesheet" href="/css/drill.css?v=1">
+  <link rel="stylesheet" href="/css/journey.css?v=1">
+  <link rel="stylesheet" href="/css/think.css?v=1">
+  <link rel="stylesheet" href="/css/today_weekly.css?v=1">
+  <link rel="stylesheet" href="/css/calm.css?v=1">
+  <script type="module" src="/js/main.js?v=6"></script>
 </head>
 <body>
 <div class="app" id="app">
@@ -18,22 +23,18 @@
     <nav class="nav" aria-label="מרחבי למידה">
       <a data-view="home" data-icon="house">בית</a>
       <a data-view="subjects" data-icon="layers">המקצועות שלי</a>
-      <a data-view="activities" data-icon="list-checks">בחנים ופעילויות</a>
-      <a data-view="projects" data-icon="folder-kanban" class="extra">פרויקטים</a>
-      <a data-view="progress" data-icon="chart-no-axes-column" class="extra">התקדמות ושליטה</a>
-      <a data-view="achievements" data-icon="trophy" class="extra">הישגים וחוזקות</a>
-      <div class="navlabel">המערכת</div>
-      <a data-view="approvals" data-icon="inbox">החלטות ממתינות<span class="cnt" id="approval-count" hidden></span></a>
-      <a data-view="changes" data-icon="history" class="extra">מה השתנה</a>
-      <a data-view="system" data-icon="shield-check">מקורות והרשאות</a>
-      <a data-view="settings" data-icon="settings">הגדרות</a>
+      <a data-view="activities" data-icon="list-checks">למידה</a>
+      <a data-view="progress" data-icon="chart-no-axes-column">התקדמות</a>
+      <button class="nav-more" id="nav-more" type="button" aria-expanded="false" aria-controls="nav-more-list">עוד<span class="cnt" id="more-count" hidden></span></button>
+      <div class="nav-more-list" id="nav-more-list" hidden>
+        <a data-view="approvals" data-icon="inbox">החלטות ממתינות<span class="cnt" id="approval-count" hidden></span></a>
+        <a data-view="changes" data-icon="history">מה השתנה</a>
+        <a data-view="system" data-icon="shield-check">מקורות והרשאות</a>
+        <a data-view="settings" data-icon="settings">הגדרות</a>
+        <a data-view="help" data-icon="circle-help">איך זה עובד</a>
+      </div>
     </nav>
-    <div class="motto" id="motto" role="button" tabindex="0" aria-label="איך LearnLoop עובד">
-      <small>LEARNING WITH NO EXTRA LOAD</small>
-      <p>למידה בלי עומס נוסף</p>
-      <span>מנות קצרות, בקצב שלך. המערכת זוכרת מה כבר יודעים ומה כדאי לחזק.</span>
-      <span class="mode" id="mode-badge">מצב הדגמה · נתונים מומצאים</span>
-    </div>
+    <div class="motto" id="motto"><span class="mode" id="mode-badge">מצב הדגמה · נתונים מומצאים</span></div>
   </aside>
   <main class="main">
     <div class="top">
@@ -42,7 +43,6 @@
         <div id="search-results" class="search-results glass" role="listbox" aria-label="תוצאות חיפוש"></div>
       </div>
       <div class="sp"></div>
-      <div class="chip glass" id="days-chip"></div>
       <button class="icbtn glass" id="decisions-btn" type="button" aria-label="החלטות שממתינות לך"></button>
       <button class="me glass" id="add-btn" type="button"><span class="ini" id="add-ini"></span><span><b>הוספה</b><small>קובץ או נושא</small></span></button>
     </div>
