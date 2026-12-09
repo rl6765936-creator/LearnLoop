@@ -2,12 +2,12 @@
 import { api } from "./api.js";
 import { bidiText, h } from "./dom.js";
 import { brandMark, icon, identityOf, mono, setIdentities, subjectVars } from "./components.js";
-import { TYPE_LABELS } from "./format.js";
 import { animateProgress, glow, setSparkleAccent, startSparkles } from "./effects.js";
 import { assignIdentities } from "./identity.js";
 import { createStore, initialState } from "./store.js";
 import { activityView } from "./views/activity.js";
 import { activitiesView } from "./views/activities.js";
+import { achievementsView, progressView, projectsView, subjectsView } from "./views/overview.js";
 import { approvalsView } from "./views/approvals.js";
 import { changesView } from "./views/changes.js";
 import { enrichmentView } from "./views/enrichment.js";
@@ -42,6 +42,8 @@ async function refresh() {
     s.topicsCache = boards[i] ? boards[i].topics : [];
     s.mastery = boards[i] ? boards[i].estimated_mastery : null;   // display only: computed by the server
     s.timelineCache = boards[i] ? boards[i].timeline || [] : [];  // display only: "learning days this month"
+    s.projectCache = boards[i] ? boards[i].project_progress || null : null;
+    s.workMinutes = boards[i] ? boards[i].work_minutes_7d || 0 : 0;
   });
   setIdentities(assignIdentities(subjects));
   store.set({ subjects, approvals, next, log, classifications, schedule, strengths });
@@ -173,34 +175,10 @@ function learningDaysThisMonth(state) {
   return days.size;
 }
 
-function railItem(state, s) {
-  const id = identityOf(s.id, s.name);
-  const current = state.view === "subject" && state.subjectId === s.id;
-  const pct = s.mastery_percent;
-  const none = pct === null || pct === undefined;
-  return h("li", {}, h("button", { class: `subject-btn${current ? " active" : ""}`, type: "button",
-    "aria-current": current ? "page" : null, onclick: () => actions.openSubject(s.id),
-    title: none ? "עוד אין ראיות לציון" : `שליטה משוערת ${pct}%` },
-    mono(id, 22, "sm"), h("bdi", { class: "name" }, s.name),
-    s.indicator === "red" ? h("span", { class: "red-indicator", role: "img", "aria-label": "בוחן פתוח יותר מיומיים", title: "בוחן פתוח יותר מיומיים" })
-      : none ? null : h("span", { class: "pc" }, `${pct}%`)));
-}
-
 function renderSidebar(state) {
   const waiting = state.approvals.length + (state.classifications || []).length;
   $("approval-count").textContent = waiting ? String(waiting) : "";
-  const years = [];
-  for (const s of state.subjects) {
-    const y = s.year || "ללא שנה";
-    let g = years.find((x) => x.year === y);
-    if (!g) years.push(g = { year: y, items: [] });
-    g.items.push(s);
-  }
-  const grouped = years.length > 1 || (years[0] && years[0].year !== "ללא שנה");
-  $("subject-list").replaceChildren(...(state.subjects.length
-    ? years.flatMap((g) => [grouped ? h("li", { class: "rail-year" }, g.year) : null, ...g.items.map((s) => railItem(state, s))].filter(Boolean))
-    : [h("li", { class: "rail-empty" }, "המקצועות יופיעו כאן לפי התיקיות שלך.")]));
-  const navView = state.view === "activity" ? "activities" : state.view;
+  const navView = { activity: "activities", subject: "subjects", enrichment: "activities", add: "subjects", help: "settings" }[state.view] || state.view;
   for (const b of document.querySelectorAll(".nav-btn")) {
     const on = b.dataset.view === navView;
     b.classList.toggle("active", on);
@@ -208,7 +186,7 @@ function renderSidebar(state) {
   }
   const days = learningDaysThisMonth(state);
   $("days-chip").replaceChildren(icon("calendar-check", 20), `${days} ימי למידה החודש`);
-  $("decisions-btn").replaceChildren(icon("inbox", 20), waiting ? h("span", { class: "dot" }) : null);
+  $("decisions-btn").replaceChildren(...[icon("bell", 20), waiting ? h("span", { class: "dot" }) : null].filter(Boolean));
   $("decisions-btn").setAttribute("aria-label", waiting ? `החלטות שממתינות לך: ${waiting}` : "החלטות שממתינות לך");
   const focus = state.view === "activity";                // activity screens: icon-only sidebar, lighter background
   $("app").classList.toggle("compact", focus);
@@ -231,44 +209,14 @@ function renderSearch() {
     : [h("small", { style: { padding: "8px 10px" } }, "לא נמצא נושא או מקצוע כזה.")]));
 }
 
-// The recommended step as a small pop-up (27.11): "start" or "not now". "Not now" hides THIS
-// recommendation in this browser only; nothing is recorded and nothing changes in the progress.
-const DISMISS_KEY = "learnloop.dismissedNext";
-function recKey(next) { return next ? `${next.action}:${next.activity_id || next.topic_id || next.subject_id}:${next.activity_type || ""}` : ""; }
-function dismissed(next) { try { return localStorage.getItem(DISMISS_KEY) === recKey(next); } catch { return false; } }
-let popHidden = "";
-function renderNextPopup(state) {
-  const old = document.getElementById("next-pop");
-  const next = state.next;
-  const show = state.view === "home" && next && !dismissed(next) && popHidden !== recKey(next);
-  if (!show) { if (old) old.remove(); return; }
-  const found = (() => { for (const s of state.subjects) for (const t of (s.topicsCache || [])) if (t.id === next.topic_id) return { s, t }; return null; })();
-  const sub = found ? found.s : state.subjects.find((x) => x.id === next.subject_id);
-  const what = next.action === "continue" ? "להמשיך את הפעילות" : (TYPE_LABELS[next.activity_type] || "פעילות קצרה");
-  const close = () => {
-    popHidden = recKey(next);
-    try { localStorage.setItem(DISMISS_KEY, recKey(next)); } catch { /* storage unavailable: hide for now only */ }
-    renderNextPopup(store.get());
-  };
-  const pop = h("aside", { id: "next-pop", class: "next-pop glass", role: "dialog", "aria-label": "הצעד המומלץ", style: sub ? subjectVars(identityOf(sub.id, sub.name)) : {} },
-    h("button", { class: "x", type: "button", "aria-label": "לא עכשיו", onclick: close }, icon("x", 16)),
-    h("span", { class: "tag" }, icon("sparkles", 14), "הצעד המומלץ", sub ? [" · ", h("bdi", {}, sub.name)] : ""),
-    h("b", {}, what, found ? [" · ", h("bdi", {}, found.t.name)] : ""),
-    h("span", { class: "why" }, next.reason),
-    h("div", { class: "row" },
-      h("button", { class: "btn", type: "button", onclick: () => { popHidden = recKey(next); actions.startRecommended(); } }, next.action === "continue" ? "להמשיך" : "להתחיל"),
-      h("button", { class: "btn ghost", type: "button", onclick: close }, "לא עכשיו")));
-  if (old) old.replaceWith(pop); else document.body.append(pop);
-}
-
 let lastScreen = "";
 let lastHistory = null;
 function render(state) {
   renderSidebar(state);
-  renderNextPopup(state);
   const view = { home: homeView, approvals: approvalsView, subject: subjectView, activity: activityView, settings: settingsView,
     system: systemView, enrichment: enrichmentView, help: helpView, changes: changesView, add: addView,
-    activities: activitiesView }[state.view] || homeView;
+    activities: activitiesView, subjects: subjectsView, projects: projectsView, progress: progressView,
+    achievements: achievementsView }[state.view] || homeView;
   const main = $("view");
   const screen = `${state.view}:${state.view === "subject" ? state.subjectId : ""}:${state.result ? "result" : ""}`;
   const sid = state.view === "subject" ? state.subjectId : state.view === "activity" ? state.activitySubject : null;
@@ -300,10 +248,13 @@ $("search-icon").replaceWith(icon("search", 20));
 $("search").addEventListener("input", renderSearch);
 $("search").addEventListener("keydown", (e) => { if (e.key === "Escape") { e.target.value = ""; renderSearch(); } });
 $("decisions-btn").addEventListener("click", () => actions.go("approvals"));
+$("add-ini").replaceChildren(icon("plus", 20));
+$("add-btn").addEventListener("click", () => actions.go("add"));
+$("motto").addEventListener("click", () => actions.go("help"));
 for (const b of document.querySelectorAll(".nav-btn")) {
   b.prepend(icon(b.dataset.icon, 20));
   b.title = b.textContent.trim();
-  b.addEventListener("click", () => b.dataset.view === "subject" ? actions.openSubjects() : actions.go(b.dataset.view));
+  b.addEventListener("click", () => actions.go(b.dataset.view));
 }
 startSparkles();
 actions.go("home");

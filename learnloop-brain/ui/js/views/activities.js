@@ -1,6 +1,6 @@
 // Quizzes and activities: every topic, with the short activities the system already offers for it.
 import { h } from "../dom.js";
-import { emptyState, iconTile, identityOf, mono, sectionHead, subjectVars } from "../components.js";
+import { emptyState, icon, iconTile, identityOf, mono, sectionHead, subjectVars } from "../components.js";
 import { percent, STATE_LABELS } from "../format.js";
 
 const LOOK = { reinforce: ["target", "pink"], learning: ["braces", "butter"], new: ["sparkles", "sky"], understood: ["rotate-ccw", "teal"] };
@@ -11,6 +11,8 @@ export function activitiesView(state, actions) {
   return h("div", { class: "stack", style: { gap: "20px" } },
     h("header", { class: "page-head" }, h("h1", {}, "בחנים ופעילויות"),
       h("p", {}, "בוחן קצר לכל נושא, ומשחק חיזוק לנושאים שכבר נלמדו. אפשר לדלג תמיד, בלי השפעה על ההתקדמות.")),
+    h("button", { class: "enrich-link glass", type: "button", onclick: () => actions.go("enrichment") }, iconTile("sparkles", "peach"),
+      h("span", { class: "tx" }, h("b", {}, "העשרה"), h("span", {}, "מושגים חדשים שכדאי להכיר – פעם בשבוע, ובכל רגע בלחיצה")), icon("chevron-left", 18)),
     subs.length ? h("div", { class: "grid-2" }, subs.map((sub) => {
       const id = identityOf(sub.id, sub.name);
       const topics = [...sub.topicsCache].sort((a, b) => RANK[a.state] - RANK[b.state]);

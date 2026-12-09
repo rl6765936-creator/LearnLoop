@@ -74,7 +74,7 @@ function studyChip(sub, counts) {
   return top ? (top === "new" ? "חדש" : STATE_LABELS[top]) : "חדש";
 }
 
-function subjectCard(sub, state, actions) {
+export function subjectCard(sub, state, actions) {
   const id = identityOf(sub.id, sub.name);
   const topics = sub.topicsCache || [];
   const counts = { understood: 0, learning: 0, reinforce: 0, new: 0, ...(sub.states || countStates(topics)) };
@@ -134,15 +134,46 @@ function activitiesPanel(state, actions) {
       : emptyState("עוד אין פעילויות", "פעילויות מופיעות כאן כשיש נושאים בלמידה.", null, "sparkles", "peach"));
 }
 
-function snapshot(state, actions, days) {
+// This week's learning evidence per day (Sunday to Friday), from the subjects' own timelines. Display only.
+const DAY_LETTERS = ["א׳", "ב׳", "ג׳", "ד׳", "ה׳", "ו׳"];
+export function weekCounts(state) {
+  const now = new Date();
+  const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - now.getDay());
+  const counts = [0, 0, 0, 0, 0, 0];
+  for (const s of state.subjects) for (const r of s.timelineCache || []) {
+    if (r.what !== "evidence created" || r.why === "ראיה מחומר הלימוד") continue;
+    const d = new Date(String(r.at).slice(0, 10) + "T12:00:00");
+    const i = Math.floor((d - start) / 86400000);
+    if (i >= 0 && i < 6) counts[i] += 1;
+  }
+  return { counts, today: now.getDay() };
+}
+export function weekBars(state) {
+  const { counts, today } = weekCounts(state);
+  const max = Math.max(1, ...counts);
+  return h("div", { class: "week", role: "img", "aria-label": `ראיות למידה השבוע: ${counts.reduce((a, b) => a + b, 0)}` },
+    counts.map((c, i) => h("div", {}, h("i", { class: i === today ? "t" : "", style: { height: `${Math.max(12, Math.round((c / max) * 100))}%` } }),
+      h("s", {}, DAY_LETTERS[i]))));
+}
+
+export function stateTotals(state) {
   const counts = { understood: 0, learning: 0, reinforce: 0, new: 0 };
   for (const { t } of allTopics(state)) counts[t.state] = (counts[t.state] || 0) + 1;
+  return counts;
+}
+export function workHours(state) {
+  const m = state.subjects.reduce((n, s) => n + (s.workMinutes || 0), 0);
+  return m ? Math.round(m / 6) / 10 : null;
+}
+
+function snapshot(state, actions, days) {
+  const counts = stateTotals(state);
   const total = ORDER.reduce((n, k) => n + counts[k], 0);
   const scored = state.subjects.filter((x) => x.mastery !== null && x.mastery !== undefined);
   const avg = scored.length ? scored.reduce((n, x) => n + x.mastery, 0) / scored.length : null;
-  const waiting = waitingOf(state);
+  const hours = workHours(state);
   return h("div", { class: "snap glass" },
-    sectionHead("תמונת מצב", null, "h3"),
+    sectionHead("תמונת מצב", textLink("דוח מלא", () => actions.go("progress")), "h3"),
     h("div", { class: "kpis" },
       h("div", { class: "kpi" }, h("span", { class: "l" }, icon("circle-check", 15), "נושאים שהובנו"),
         h("span", { class: "num" }, String(counts.understood), h("small", {}, ` / ${total}`)),
@@ -150,25 +181,40 @@ function snapshot(state, actions, days) {
       h("div", { class: "kpi" }, h("span", { class: "l" }, icon("list-checks", 15), "שליטה ממוצעת"),
         h("span", { class: "num" }, percent(avg)),
         h("span", { class: "d" }, avg === null ? "עוד אין מספיק ראיות" : "לפי הראיות")),
+      h("div", { class: "kpi" }, h("span", { class: "l" }, icon("clock", 15), "זמן עבודה השבוע"),
+        h("span", { class: "num" }, hours === null ? "—" : String(hours), hours === null ? null : h("small", {}, " שע׳")),
+        h("span", { class: "d muted" }, "לפי ActivityWatch")),
       h("div", { class: "kpi" }, h("span", { class: "l" }, icon("calendar-check", 15), "ימי למידה החודש"),
         h("span", { class: "num" }, String(days), h("small", {}, days === 1 ? " יום" : " ימים")),
-        h("span", { class: "d gold" }, "בלי ספירת רצף")),
-      h("div", { class: "kpi" }, h("span", { class: "l" }, icon("inbox", 15), "החלטות ממתינות"),
-        h("span", { class: "num" }, String(waiting)),
-        h("span", { class: "d" }, "אין הגבלת זמן"))),
+        h("span", { class: "d gold" }, "בלי ספירת רצף"))),
     h("div", { class: "mast" },
       h("div", { class: "l" }, h("span", {}, "מפת השליטה שלך"), h("span", {}, plural(total, "נושא", "נושאים"))),
       stateBar(counts), stateLegend(counts)),
-    waiting ? h("button", { class: "waiting-row", type: "button", onclick: () => actions.go("approvals") },
-      icon("inbox", 18), "ממתין להחלטתך", h("span", { class: "cnt" }, String(waiting))) : null);
+    weekBars(state));
 }
 
-function strengthsCard(state) {
+// Achievements come only from evidence (no points, no streaks). A badge not reached yet shows a lock.
+export function badges(state, days) {
+  const counts = stateTotals(state);
+  const projects = state.subjects.reduce((n, s) => n + ((s.projectCache && s.projectCache.finished) || 0), 0);
+  const list = [
+    ["star", "pink", "נושא ראשון הובן", counts.understood >= 1],
+    ["trophy", "gold", "5 נושאים הובנו", counts.understood >= 5],
+    ["rocket", "teal", "פרויקט ראשון", projects >= 1],
+    ["calendar-check", "sky", "10 ימי למידה בחודש", days >= 10],
+  ];
+  return h("div", { class: "badges" }, list.map(([ic, color, label, on]) =>
+    h("div", { class: `bdg${on ? "" : " lock"}`, title: on ? label : `עוד לא: ${label}` },
+      h("span", { class: `h ${color}` }, icon(on ? ic : "lock", 24)), label)));
+}
+
+function strengthsCard(state, actions, days) {
   const list = state.strengths || [];
   return h("div", { class: "ach glass" },
-    sectionHead("הישגים וחוזקות", null, "h3"),
+    sectionHead("הישגים וחוזקות", textLink("הכל", () => actions.go("achievements")), "h3"),
+    badges(state, days),
     list.length
-      ? list.slice(0, 4).map((x) => h("div", { class: "str" },
+      ? list.slice(0, 3).map((x) => h("div", { class: "str" },
           h("span", { class: "m" }, icon("trending-up", 16)),
           h("span", {}, x.text),
           h("span", { class: "v" }, x.average !== undefined && x.average !== null ? percent(x.average) : x.count ? `${x.count} ראיות` : "")))
@@ -179,9 +225,9 @@ export function homeView(state, actions, extra = {}) {
   return h("div", { class: "grid" },
     h("div", { class: "col" },
       h("div", { class: "hero" }, greet(state, actions), continueCard(state, actions)),
-      sectionHead("המקצועות שלי", null, "h3", state.subjects.length ? `${state.subjects.length} פעילים` : null),
+      sectionHead("המקצועות שלי", textLink("לכל המקצועות", () => actions.go("subjects")), "h3", state.subjects.length ? `${state.subjects.length} פעילים` : null),
       state.subjects.length
-        ? h("div", { class: "subs" }, state.subjects.map((sub) => subjectCard(sub, state, actions)))
+        ? h("div", { class: "subs" }, state.subjects.slice(0, 4).map((sub) => subjectCard(sub, state, actions)))
         : h("div", { class: "glass card" }, emptyState("עוד אין מקצועות", "מקצוע חדש מופיע כאן אחרי שתאשרי אותו.", null, "layers", "pink")),
       h("div", { class: "qa" }, quizPanel(state, actions), activitiesPanel(state, actions)),
       state.schedule && state.schedule.pending_files
@@ -189,5 +235,5 @@ export function homeView(state, actions, extra = {}) {
             ? "חומר חדש יעובד אחרי שתסיימי – לא נפריע לך עכשיו."
             : `${state.schedule.pending_files} קבצים ממתינים לעיבוד הקבוע (כל ${state.schedule.interval_hours} שעות).`)
         : null),
-    h("div", { class: "col" }, snapshot(state, actions, extra.learningDays || 0), strengthsCard(state)));
+    h("div", { class: "col" }, snapshot(state, actions, extra.learningDays || 0), strengthsCard(state, actions, extra.learningDays || 0)));
 }
