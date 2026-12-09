@@ -134,7 +134,7 @@ cd ..\learnloop-brain; $env:PYTHONPATH = "src"
 # open http://127.0.0.1:8765
 ```
 
-**Daily use:** run `learnloop-brain\make-desktop-shortcut.ps1` once, then double-click the **LearnLoop** icon on the Desktop (it starts the brain and the Collector and opens the site).
+**Daily use:** double-click `Install-AutoStart.cmd` (in the LearnLoop folder) once. From then on the brain and the Collector start in the background at every Windows login, and the **LearnLoop** icon on the Desktop opens the site (starting the brain first if it is not running). Run it again after moving the folder. `Stop-LearnLoop.cmd` stops both; `Uninstall-AutoStart.cmd` removes the login start. Logs: `learnloop-brain\local_data\logs\`.
 Connecting a real AI provider is a separate, explicit step — see [`learnloop-brain/docs/privacy.md`](learnloop-brain/docs/privacy.md).
 
 ## Running the tests
