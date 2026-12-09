@@ -69,9 +69,9 @@ function topicCard(d, t, events, actions) {
       st === "understood" ? icon("circle-check", 20) : null,
       h("span", { class: "acts" },
         acts.map(([txt, fn]) => h("button", { type: "button", onclick: fn }, txt)),
-        h("button", { type: "button", title: "פרויקט קטן עם הסבר לכל חלק בקוד ו־3 שאלות הבנה",
+        h("button", { type: "button", class: "more-act", title: "פרויקט קטן עם הסבר לכל חלק בקוד ו־3 שאלות הבנה",
           onclick: () => actions.startActivity(t.id, "project", "mini_project") }, "מיני־פרויקט"),
-        h("button", { type: "button", onclick: () => actions.showHistory(t.id, t.name), "aria-label": `היסטוריה של ${t.name}` }, "היסטוריה"))),
+        h("button", { type: "button", class: "more-act", onclick: () => actions.showHistory(t.id, t.name), "aria-label": `היסטוריה של ${t.name}` }, "היסטוריה"))),
     st !== "new" && score !== null ? bar(score, `thin st-${st}`) : null);
 }
 
