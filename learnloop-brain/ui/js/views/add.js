@@ -1,7 +1,7 @@
 // Adding material myself (decision 2026-11-27): a file or a topic, with the subject chosen right away.
 // A file is NOT read here or in the brain: the local Collector reads it and filters secrets first.
 import { h } from "../dom.js";
-import { icon } from "../components.js";
+import { icon, iconTile, sectionHead } from "../components.js";
 
 const NEW = "__new__";
 const ACCEPT = ".pdf,.docx,.pptx,.xlsx,.txt,.md,.csv,.json,.py,.cs,.java,.js,.ts,.jsx,.tsx,.c,.h,.cpp,.hpp,.sql,.html,.css,.png,.jpg,.jpeg";
@@ -33,12 +33,12 @@ function fileForm(state, actions) {
     if (!c) return actions.notify("בחרי מקצוע");
     actions.uploadFile(file.files[0], c);
   };
-  return h("section", { class: "card" },
-    h("h2", {}, "העלאת קובץ"),
-    h("p", { class: "muted" }, "בוחרים קובץ ואת המקצוע שלו. לפני שמשהו נשלח ל-AI, ה-Collector קורא את הקובץ ומסנן סודות, "
+  return h("section", { class: "panel glass add-card" },
+    h("div", { class: "add-hd" }, iconTile("folder-kanban", "pink"), sectionHead("העלאת קובץ", null, "h3")),
+    h("p", { class: "note" }, "בוחרים קובץ ואת המקצוע שלו. לפני שמשהו נשלח ל-AI, ה-Collector קורא את הקובץ ומסנן סודות, "
       + "בדיוק כמו קבצים מהתיקייה. עד 15MB."),
     h("div", { class: "subject-pick" }, file, picker.el,
-      h("button", { class: "btn", disabled: state.busy ? true : null, onclick: send }, icon("check", 16), state.busy ? "מעלה..." : "להעלות")));
+      h("button", { class: "btn", type: "button", disabled: state.busy ? true : null, onclick: send }, icon("check", 18), state.busy ? "מעלה..." : "להעלות")));
 }
 
 function topicForm(state, actions) {
@@ -51,26 +51,26 @@ function topicForm(state, actions) {
     actions.addTopic(name.value.trim(), c);
   };
   name.addEventListener("keydown", (e) => { if (e.key === "Enter") save(); });
-  return h("section", { class: "card" },
-    h("h2", {}, "הוספת נושא"),
-    h("p", { class: "muted" }, "נושא שאת לומדת ועוד אין עליו חומר בתיקייה. הוא יופיע במקצוע תחת \"עדיין בלי ראיות\", "
+  return h("section", { class: "panel glass add-card" },
+    h("div", { class: "add-hd" }, iconTile("book-open", "sky"), sectionHead("הוספת נושא", null, "h3")),
+    h("p", { class: "note" }, "נושא שאת לומדת ועוד אין עליו חומר בתיקייה. הוא יופיע במקצוע תחת \"עדיין בלי ראיות\", "
       + "ואפשר מיד לפתוח עליו בוחן קצר."),
-    h("div", { class: "subject-pick" }, name, picker.el, h("button", { class: "btn", onclick: save }, icon("check", 16), "להוסיף")));
+    h("div", { class: "subject-pick" }, name, picker.el, h("button", { class: "btn", type: "button", onclick: save }, icon("check", 18), "להוסיף")));
 }
 
 function uploadsList(state) {
   const u = state.uploads;
   if (!u || (!u.waiting.length && !u.done.length)) return null;
-  return h("section", { class: "card" },
-    h("h3", {}, "קבצים שהעלית"),
-    h("ul", { class: "stack", style: { gap: "6px" } },
+  return h("section", { class: "panel glass" },
+    sectionHead("קבצים שהעלית", null, "h3"),
+    h("ul", { class: "uploads" },
       u.waiting.map((x) => h("li", {}, h("bdi", {}, x.name), " – ממתין ל-Collector (עד 10 דקות כשהוא פועל)")),
       u.done.slice(0, 10).map((x) => h("li", {}, h("bdi", {}, x.name), x.status === "sent"
         ? " – נבדק ונשלח ✓" : ` – לא נשלח: ${x.message || "הבדיקה נכשלה"}`))));
 }
 
 export function addView(state, actions) {
-  return h("section", {},
+  return h("div", { class: "stack", style: { gap: "20px", maxWidth: "980px" } },
     h("header", { class: "page-head" },
       h("h1", {}, "הוספה"),
       h("p", {}, "רוב החומר נכנס לבד מהתיקייה. כאן מוסיפים משהו בעצמך – קובץ או נושא – ובוחרים מיד לאיזה מקצוע הוא שייך.")),

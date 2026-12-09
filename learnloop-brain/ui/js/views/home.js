@@ -1,96 +1,193 @@
-// Home: "the world of learning". Every number here comes from data the app already loads
-// (subjects with their state counts, the next step, approvals, classifications, strengths, the change log).
+// Home – mockup 01. Every number on this screen comes from data the system already has.
 import { h } from "../dom.js";
-import { countStates, emblem, emblemTile, emptyState, icon, identityOf, ribbonLabel, sparkle, star, stateGlyph, stateRibbon, subjectVars } from "../components.js";
-import { greeting, longDate, STATE_LABELS } from "../format.js";
+import { bar, countStates, emptyState, icon, iconTile, identityOf, mono, ORDER, primaryButton, sectionHead, stateBar,
+  stateLegend, subjectVars, textLink } from "../components.js";
+import { greeting, longDate, percent, STATE_LABELS, TYPE_LABELS } from "../format.js";
 
-const STATE_ORDER = ["understood", "learning", "reinforce", "new"];
-const stateName = (k) => (k === "new" ? "עדיין בלי ראיות" : STATE_LABELS[k]);
-
-function countsOf(sub) {
-  return { understood: 0, learning: 0, reinforce: 0, new: 0, ...(sub.states || countStates(sub.topicsCache)) };
+function subjectOf(state, topicId) {
+  for (const sub of state.subjects) for (const t of (sub.topicsCache || [])) if (t.id === topicId) return { sub, topic: t };
+  return null;
 }
-function totals(state) {
-  const t = { understood: 0, learning: 0, reinforce: 0, new: 0 };
-  for (const sub of state.subjects) { const c = countsOf(sub); for (const k of STATE_ORDER) t[k] += c[k]; }
-  return t;
-}
+const allTopics = (state) => state.subjects.flatMap((sub) => (sub.topicsCache || []).map((t) => ({ t, sub })));
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+const waitingOf = (state) => state.approvals.length + (state.classifications || []).length;
 
-// One sentence, only from what the system knows now
+// One short sentence built only from what the system knows right now
 function summaryLine(state) {
   const n = state.subjects.length;
-  if (!n) return "עוד אין מקצועות. כשחומר הלימוד הראשון יעובד, המקצועות שלך יופיעו כאן לפי התיקיות.";
-  const t = totals(state);
-  const topics = STATE_ORDER.reduce((sum, k) => sum + t[k], 0);
-  const parts = [`${n} ${n === 1 ? "מקצוע" : "מקצועות"} ו־${topics} ${topics === 1 ? "נושא" : "נושאים"} במעקב.`];
-  if (t.understood) parts.push(`${t.understood} ${t.understood === 1 ? "נושא כבר הובן" : "נושאים כבר הובנו"}.`);
-  if (state.next) parts.push("יש צעד קטן אחד שכדאי לעשות.");
-  return parts.join(" ");
+  const topics = state.subjects.reduce((sum, x) => sum + (x.topics || 0), 0);
+  if (!n) return "עוד אין מקצועות. כשחומר הלימוד הראשון יעובד ותאשרי אותו, הם יופיעו כאן.";
+  if (state.next) return `הכנו לך צעד אחד קצר להמשך, בלי לחץ. ${plural(n, "מקצוע", "מקצועות")} ו־${plural(topics, "נושא", "נושאים")} במעקב.`;
+  return `${plural(n, "מקצוע", "מקצועות")} ו־${plural(topics, "נושא", "נושאים")} במעקב. אין כרגע משהו דחוף.`;
 }
 
-function worldArt(state, actions) {
-  const subs = state.subjects.slice(0, 7);
-  const pos = [[80, 16], [92, 60], [52, 92], [10, 62], [20, 14], [66, 4], [34, 90]];
-  return h("div", { class: "world-art", "aria-hidden": subs.length ? null : "true" },
-    h("span", { class: "planet" }), h("span", { class: "ring-a" }), h("span", { class: "ring-b" }),
-    subs.map((sub, i) => {
-      const id = identityOf(sub.id, sub.name);
-      return h("button", { class: "orbiter", style: { ...subjectVars(id), left: `${pos[i][0]}%`, top: `${pos[i][1]}%` },
-        "aria-label": `כניסה לעולם של ${sub.name}`, onclick: () => actions.openSubject(sub.id) },
-        emblemTile(id, 58, "on-white"));
-    }),
-    sparkle(22, "deco", null), star(16, "deco"), sparkle(14, "deco"), star(12, "deco"),
-  );
+function greet(state, actions) {
+  const waiting = waitingOf(state);
+  const topics = state.subjects.reduce((sum, x) => sum + (x.topics || 0), 0);
+  return h("div", { class: "greet" },
+    h("span", { class: "date" }, longDate()),
+    h("h1", {}, `${greeting()},`, h("br"), h("em", {}, "ממשיכים מאיפה שעצרת")),
+    h("p", {}, summaryLine(state)),
+    h("div", { class: "plan" },
+      h("div", {}, icon("layers", 17), plural(state.subjects.length, "מקצוע", "מקצועות")),
+      h("div", {}, icon("book-open", 17), plural(topics, "נושא", "נושאים")),
+      waiting ? h("button", { type: "button", onclick: () => actions.go("approvals") }, icon("inbox", 17), plural(waiting, "החלטה ממתינה", "החלטות ממתינות"))
+        : h("div", {}, icon("circle-check", 17), "אין החלטות ממתינות")));
 }
 
-function decoPositions(el) {   // decorative stars around the planet
-  const spots = [["62%", "6%"], ["4%", "30%"], ["70%", "84%"], ["36%", "40%"]];
-  [...el.querySelectorAll(".deco")].forEach((d, i) => { d.style.setProperty("left", spots[i][0]); d.style.setProperty("top", spots[i][1]); });
-  return el;
+// "המשך ללמוד" – the one tinted-glass card of the screen
+function continueCard(state, actions) {
+  const next = state.next;
+  if (!next) {
+    return h("div", { class: "cont tinted glass" },
+      h("div", { class: "row1" }, h("span", { class: "tag" }, icon("sparkles", 14), "הצעד הבא")),
+      emptyState("אין כרגע הצעה", "כשיתווסף חומר לימוד, תופיע כאן הצעה קצרה אחת.", null, "sparkles", "butter"));
+  }
+  const found = subjectOf(state, next.topic_id);
+  const sub = found ? found.sub : state.subjects.find((x) => x.id === next.subject_id);
+  const id = sub ? identityOf(sub.id, sub.name) : null;
+  const what = next.action === "continue" ? "להמשיך את הפעילות" : (TYPE_LABELS[next.activity_type] || next.activity_type);
+  const topics = (sub && sub.topicsCache) || [];
+  const shown = topics.slice(0, 8);
+  const counts = countStates(topics);
+  return h("div", { class: "cont tinted glass", style: id ? subjectVars(id) : {} },
+    h("div", { class: "row1" },
+      h("span", { class: "tag" }, icon("play", 14), next.action === "continue" ? "המשך ללמוד" : "הצעד הבא"),
+      sub ? h("bdi", { class: "lang" }, sub.name) : null),
+    h("h2", {}, found ? [h("bdi", {}, found.topic.name), " · "] : "", what),
+    h("p", { class: "sub" }, next.reason),
+    shown.length ? h("div", { class: "steps", role: "img", "aria-label": `${counts.understood} מתוך ${topics.length} נושאים הובנו` },
+      shown.map((t) => h("i", { class: t.state === "understood" ? "d" : t.state === "learning" || t.state === "reinforce" ? "c" : "" }))) : null,
+    sub ? h("div", { class: "meta" },
+      h("span", {}, `שליטה משוערת ${percent(sub.mastery)}`),
+      h("span", {}, `${counts.understood} מתוך ${plural(topics.length, "נושא", "נושאים")} הובנו`)) : null,
+    h("div", { class: "foot" },
+      h("span", { class: "next-line" }, "אפשר גם לדלג, ", h("b", {}, "בלי השפעה על ההתקדמות")),
+      primaryButton(next.action === "continue" ? "המשך ללמוד" : "להתחיל", () => actions.startRecommended())));
 }
 
-function overview(state, actions) {
-  const t = totals(state);
-  return h("div", { class: "card" },
-    h("div", { class: "section-head" }, h("div", { class: "intro" }, h("h2", {}, "תמונת הלמידה"),
-      h("p", {}, "איפה כל מקצוע עומד, לפי ארבעת מצבי הידע. לחיצה על מקצוע פותחת אותו."))),
-    h("div", { class: "state-tiles" }, STATE_ORDER.map((k) =>
-      h("div", { class: `state-tile ${k}` }, stateGlyph(k, 24), h("b", {}, String(t[k])), h("span", {}, stateName(k))))),
-    h("div", { class: "subject-rows" }, state.subjects.map((sub) => {
-      const id = identityOf(sub.id, sub.name);
-      return h("button", { class: "subject-row", style: subjectVars(id), onclick: () => actions.openSubject(sub.id), "aria-label": `${sub.name}: ${ribbonLabel(countsOf(sub))}` },
-        h("span", { class: "who" }, emblem(id, 22), h("bdi", {}, sub.name), sub.year ? h("span", { class: "year-chip" }, sub.year) : null),
-        stateRibbon(countsOf(sub)),
-        h("b", {}, sub.mastery_percent === null || sub.mastery_percent === undefined ? "—" : `${sub.mastery_percent}%`));
-    })));
+function studyChip(sub, counts) {
+  const st = (sub.periods || []).map((p) => p.study_status);
+  if (st.includes("active")) return "נלמד עכשיו";
+  if (st.includes("completed")) return "נלמד בעבר";
+  const top = ORDER.filter((k) => counts[k]).sort((a, b) => counts[b] - counts[a])[0];
+  return top ? (top === "new" ? "חדש" : STATE_LABELS[top]) : "חדש";
 }
 
-export function homeView(state, actions) {
-  const waiting = state.approvals.length + (state.classifications || []).length;
-  return h("section", {},
-    h("div", {},
-      h("section", { class: "welcome", "aria-label": "ברוכה הבאה" },
-        h("div", { class: "copy" },
-          h("span", { class: "pill hello" }, `${greeting()} · ${longDate()}`),
-          h("h1", {}, "העולם שלך", h("br"), "ללמידה"),
-          h("p", { class: "lead" }, summaryLine(state)),
-          h("div", { class: "actions" },
-            state.next ? h("button", { class: "btn big", onclick: () => actions.startRecommended() }, "להמשיך ללמוד") : null,
-            h("button", { class: "btn ghost big", onclick: () => actions.go("help") }, "איך זה עובד?"))),
-        decoPositions(worldArt(state, actions)))),
+function subjectCard(sub, state, actions) {
+  const id = identityOf(sub.id, sub.name);
+  const topics = sub.topicsCache || [];
+  const counts = { understood: 0, learning: 0, reinforce: 0, new: 0, ...(sub.states || countStates(topics)) };
+  const reinforce = topics.find((t) => t.state === "reinforce");
+  const nextTopic = state.next && topics.find((t) => t.id === state.next.topic_id);
+  const learning = topics.find((t) => t.state === "learning");
+  const focus = reinforce ? ["target", "לחיזוק:", reinforce.name] : nextTopic ? ["sparkles", "הבא:", nextTopic.name]
+    : learning ? ["sparkles", "בלמידה:", learning.name] : null;
+  return h("button", { class: "sub-c glass", type: "button", style: subjectVars(id), "data-key": `subject:${sub.id}`,
+    onclick: () => actions.openSubject(sub.id), "aria-label": `${sub.name}, שליטה משוערת ${percent(sub.mastery)}` },
+    h("span", { class: "hd" }, mono(id, 52), h("span", { class: "lvl" }, studyChip(sub, counts))),
+    h("h4", {}, h("bdi", {}, sub.name),
+      sub.indicator === "red" ? h("span", { class: "red-indicator", role: "img", "aria-label": "בוחן פתוח יותר מיומיים", title: "בוחן פתוח יותר מיומיים" }) : null),
+    h("span", { class: "t" }, sub.year ? `${sub.year} · ` : "", plural(sub.topics || 0, "נושא", "נושאים"), counts.understood ? ` · ${counts.understood} הובנו` : ""),
+    h("span", { class: "pct" }, h("span", { class: "num" }, percent(sub.mastery)), h("small", {}, "רמת שליטה")),
+    bar(sub.mastery),
+    h("span", { class: "focus" }, focus ? [icon(focus[0], 15), focus[1], " ", h("b", {}, h("bdi", {}, focus[2]))] : "אין עדיין נושא בפוקוס"));
+}
 
-    h("div", { class: "guide" }, icon("info"),
-      h("span", {}, h("b", {}, "מה עושים כאן? "), "לוחצים על ", h("b", {}, "להתחיל"),
-        " כדי לעשות צעד קצר אחד, או בוחרים מקצוע בסרגל שבצד כדי לראות את הנושאים שלו. כל השאר קורה לבד.")),
+const QUIZ_LOOK = { reinforce: ["target", "pink"], learning: ["braces", "butter"], new: ["sparkles", "sky"], understood: ["rotate-ccw", "teal"] };
+function quizPanel(state, actions) {
+  const rank = { reinforce: 0, learning: 1, new: 2, understood: 3 };
+  const list = allTopics(state).sort((a, b) => rank[a.t.state] - rank[b.t.state] || (a.t.score ?? 1) - (b.t.score ?? 1)).slice(0, 3);
+  return h("div", { class: "panel glass" },
+    sectionHead("בחנים קצרים", textLink("לכל הבחנים", () => actions.go("activities")), "h3", "מותאמים אלייך"),
+    list.length ? list.map(({ t, sub }) => {
+      const [ic, color] = QUIZ_LOOK[t.state] || QUIZ_LOOK.new;
+      const review = t.state === "understood";
+      return h("div", { class: "qi" }, iconTile(ic, color),
+        h("div", { class: "tx" },
+          h("b", {}, h("bdi", {}, review ? `חזרה: ${t.name}` : t.name),
+            h("span", { class: `pill st-${t.state}` }, t.state === "new" ? "חדש" : STATE_LABELS[t.state])),
+          h("span", {}, h("bdi", {}, sub.name), ` · ${t.evidence} ראיות`, t.score !== null && t.score !== undefined ? ` · ${percent(t.score)}` : "")),
+        h("button", { class: `go${review ? " alt" : ""}`, type: "button",
+          onclick: () => actions.startActivity(t.id, "quiz", t.state === "reinforce" ? "reinforce" : "learn") }, review ? "חזרה" : "התחלה"));
+    }) : emptyState("עוד אין בחנים", "בוחן קצר מופיע כאן אחרי שיש נושא ראשון.", null, "list-checks", "butter"));
+}
 
-    waiting
-      ? h("div", { class: "guide" }, icon("decisions"),
-          h("span", {}, `${waiting === 1 ? "החלטה אחת ממתינה" : `${waiting} החלטות ממתינות`} לך. `),
-          h("button", { class: "link", onclick: () => actions.go("approvals") }, "לבחירה"))
-      : null,
+function activitiesPanel(state, actions) {
+  const topics = allTopics(state);
+  const game = topics.find(({ t }) => t.state === "understood" || t.state === "reinforce");
+  const summary = topics.find(({ t }) => t.state === "learning" || t.state === "new");
+  const items = [
+    game && { ...game, type: "game", purpose: "reinforce", ic: "puzzle", text: "התאמת מושגים לחיזוק, בלי טיימר ובלי ניקוד" },
+    summary && { ...summary, type: "summary", purpose: "learn", ic: "book-open", text: "סיכום קצר ושאלת הבנה אחת בסופו" },
+  ].filter(Boolean);
+  return h("div", { class: "panel glass" },
+    sectionHead("פעילויות למידה", textLink("הכל", () => actions.go("activities")), "h3"),
+    items.length ? h("div", { class: "act" }, items.map((x) => h("div", { class: "ai" },
+      h("div", { class: "tx" },
+        h("span", { class: "k", style: { color: x.type === "game" ? "var(--teal-ink)" : "var(--gold-ink)" } }, icon(x.ic, 15),
+          TYPE_LABELS[x.type], " · ", h("bdi", {}, x.sub.name)),
+        h("b", {}, h("bdi", {}, x.t.name)),
+        h("span", {}, x.text)),
+      h("button", { class: `go${x.type === "game" ? " alt" : ""}`, type: "button",
+        onclick: () => actions.startActivity(x.t.id, x.type, x.purpose) }, "התחלה"))))
+      : emptyState("עוד אין פעילויות", "פעילויות מופיעות כאן כשיש נושאים בלמידה.", null, "sparkles", "peach"));
+}
 
-    h("section", { class: "overview single", "aria-label": "תמונת הלמידה" },
+function snapshot(state, actions, days) {
+  const counts = { understood: 0, learning: 0, reinforce: 0, new: 0 };
+  for (const { t } of allTopics(state)) counts[t.state] = (counts[t.state] || 0) + 1;
+  const total = ORDER.reduce((n, k) => n + counts[k], 0);
+  const scored = state.subjects.filter((x) => x.mastery !== null && x.mastery !== undefined);
+  const avg = scored.length ? scored.reduce((n, x) => n + x.mastery, 0) / scored.length : null;
+  const waiting = waitingOf(state);
+  return h("div", { class: "snap glass" },
+    sectionHead("תמונת מצב", null, "h3"),
+    h("div", { class: "kpis" },
+      h("div", { class: "kpi" }, h("span", { class: "l" }, icon("circle-check", 15), "נושאים שהובנו"),
+        h("span", { class: "num" }, String(counts.understood), h("small", {}, ` / ${total}`)),
+        h("span", { class: "d" }, counts.reinforce ? `${counts.reinforce} לחיזוק` : "לפי הראיות")),
+      h("div", { class: "kpi" }, h("span", { class: "l" }, icon("list-checks", 15), "שליטה ממוצעת"),
+        h("span", { class: "num" }, percent(avg)),
+        h("span", { class: "d" }, avg === null ? "עוד אין מספיק ראיות" : "לפי הראיות")),
+      h("div", { class: "kpi" }, h("span", { class: "l" }, icon("calendar-check", 15), "ימי למידה החודש"),
+        h("span", { class: "num" }, String(days), h("small", {}, days === 1 ? " יום" : " ימים")),
+        h("span", { class: "d gold" }, "בלי ספירת רצף")),
+      h("div", { class: "kpi" }, h("span", { class: "l" }, icon("inbox", 15), "החלטות ממתינות"),
+        h("span", { class: "num" }, String(waiting)),
+        h("span", { class: "d" }, "אין הגבלת זמן"))),
+    h("div", { class: "mast" },
+      h("div", { class: "l" }, h("span", {}, "מפת השליטה שלך"), h("span", {}, plural(total, "נושא", "נושאים"))),
+      stateBar(counts), stateLegend(counts)),
+    waiting ? h("button", { class: "waiting-row", type: "button", onclick: () => actions.go("approvals") },
+      icon("inbox", 18), "ממתין להחלטתך", h("span", { class: "cnt" }, String(waiting))) : null);
+}
+
+function strengthsCard(state) {
+  const list = state.strengths || [];
+  return h("div", { class: "ach glass" },
+    sectionHead("הישגים וחוזקות", null, "h3"),
+    list.length
+      ? list.slice(0, 4).map((x) => h("div", { class: "str" },
+          h("span", { class: "m" }, icon("trending-up", 16)),
+          h("span", {}, x.text),
+          h("span", { class: "v" }, x.average !== undefined && x.average !== null ? percent(x.average) : x.count ? `${x.count} ראיות` : "")))
+      : h("p", { class: "note" }, "חוזקות מופיעות כאן כשיש מספיק ראיות מהתשובות שלך – לא מחמאות אוטומטיות."));
+}
+
+export function homeView(state, actions, extra = {}) {
+  return h("div", { class: "grid" },
+    h("div", { class: "col" },
+      h("div", { class: "hero" }, greet(state, actions), continueCard(state, actions)),
+      sectionHead("המקצועות שלי", null, "h3", state.subjects.length ? `${state.subjects.length} פעילים` : null),
       state.subjects.length
-        ? overview(state, actions)
-        : h("div", { class: "card" }, emptyState("עוד אין מקצועות", "המקצועות יופיעו לפי התיקיות שלך, אחרי שהחומר הראשון יעובד."))));
+        ? h("div", { class: "subs" }, state.subjects.map((sub) => subjectCard(sub, state, actions)))
+        : h("div", { class: "glass card" }, emptyState("עוד אין מקצועות", "מקצוע חדש מופיע כאן אחרי שתאשרי אותו.", null, "layers", "pink")),
+      h("div", { class: "qa" }, quizPanel(state, actions), activitiesPanel(state, actions)),
+      state.schedule && state.schedule.pending_files
+        ? h("p", { class: "note", style: { padding: "0 6px" } }, state.schedule.deferred_because_studying
+            ? "חומר חדש יעובד אחרי שתסיימי – לא נפריע לך עכשיו."
+            : `${state.schedule.pending_files} קבצים ממתינים לעיבוד הקבוע (כל ${state.schedule.interval_hours} שעות).`)
+        : null),
+    h("div", { class: "col" }, snapshot(state, actions, extra.learningDays || 0), strengthsCard(state)));
 }

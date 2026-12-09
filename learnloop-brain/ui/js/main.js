@@ -1,12 +1,13 @@
 // Controller: user actions -> api -> store. Views only read state and call actions.
 import { api } from "./api.js";
 import { bidiText, h } from "./dom.js";
-import { brandMark, emblem, icon, identityOf, setIdentities, subjectVars } from "./components.js";
+import { brandMark, icon, identityOf, mono, setIdentities, subjectVars } from "./components.js";
 import { TYPE_LABELS } from "./format.js";
 import { animateProgress, glow, setSparkleAccent, startSparkles } from "./effects.js";
 import { assignIdentities } from "./identity.js";
 import { createStore, initialState } from "./store.js";
 import { activityView } from "./views/activity.js";
+import { activitiesView } from "./views/activities.js";
 import { approvalsView } from "./views/approvals.js";
 import { changesView } from "./views/changes.js";
 import { enrichmentView } from "./views/enrichment.js";
@@ -40,6 +41,7 @@ async function refresh() {
   subjects.forEach((s, i) => {
     s.topicsCache = boards[i] ? boards[i].topics : [];
     s.mastery = boards[i] ? boards[i].estimated_mastery : null;   // display only: computed by the server
+    s.timelineCache = boards[i] ? boards[i].timeline || [] : [];  // display only: "learning days this month"
   });
   setIdentities(assignIdentities(subjects));
   store.set({ subjects, approvals, next, log, classifications, schedule, strengths });
@@ -59,6 +61,12 @@ const actions = {
     if (view === "enrichment") store.set({ enrichment: await api.enrichment() });
     if (view === "add") store.set({ uploads: await api.uploads() });
     await refresh();
+  }),
+  openSubjects: () => guarded(async () => {           // "המקצועות שלי": the last opened subject, or the first one
+    const { subjects, subjectId } = store.get();
+    const id = subjects.some((x) => x.id === subjectId) ? subjectId : subjects[0]?.id;
+    if (id) actions.openSubject(id);
+    else { store.set({ view: "home" }); toast("עוד אין מקצועות. הם יופיעו לפי התיקיות שלך."); }
   }),
   openSubject: (id) => guarded(async () => {
     if (store.get().subjectId !== id) store.set({ view: "subject", subjectId: id, dashboard: null, subjectNext: null, history: null });
@@ -98,7 +106,8 @@ const actions = {
   hint: (itemId) => guarded(async () => toast((await api.hint(store.get().activity.id, itemId)).hint)),
   solution: (itemId) => guarded(async () => toast((await api.solution(store.get().activity.id, itemId)).solution)),
   finish: () => guarded(async () => {
-    store.set({ result: await api.finish(store.get().activity.id), activity: null });
+    const { id, type, title } = store.get().activity;
+    store.set({ result: await api.finish(id), activity: null, finished: { type, title } });
     await refresh();
   }),
   skip: () => guarded(async () => {
@@ -155,17 +164,26 @@ const actions = {
   }),
 };
 
+// Days this month with learning evidence (answers, explanations…), from the subjects' own timelines.
+// Display only. Study material that was merely read does not count, and there is no streak.
+function learningDaysThisMonth(state) {
+  const month = new Date().toISOString().slice(0, 7), days = new Set();
+  for (const s of state.subjects) for (const r of s.timelineCache || [])
+    if (r.what === "evidence created" && r.why !== "ראיה מחומר הלימוד" && String(r.at).startsWith(month)) days.add(String(r.at).slice(0, 10));
+  return days.size;
+}
+
 function railItem(state, s) {
   const id = identityOf(s.id, s.name);
   const current = state.view === "subject" && state.subjectId === s.id;
   const pct = s.mastery_percent;
-  return h("button", { class: `rail-item${current ? " active" : ""}`, style: subjectVars(id),
+  const none = pct === null || pct === undefined;
+  return h("li", {}, h("button", { class: `subject-btn${current ? " active" : ""}`, type: "button",
     "aria-current": current ? "page" : null, onclick: () => actions.openSubject(s.id),
-    title: pct === null || pct === undefined ? "עוד אין ראיות לציון" : `שליטה משוערת ${pct}%` },
-    h("span", { class: "dot-tile" }, emblem(id, 20)),
-    h("span", { class: "nm" }, h("bdi", {}, s.name), s.year ? h("small", {}, s.year) : null),
-    s.indicator === "red" ? h("span", { class: "red-indicator", role: "img", "aria-label": "בוחן פתוח יותר מיומיים" })
-      : h("span", { class: `pc${pct === null || pct === undefined ? " none" : ""}` }, pct === null || pct === undefined ? "—" : `${pct}%`));
+    title: none ? "עוד אין ראיות לציון" : `שליטה משוערת ${pct}%` },
+    mono(id, 22, "sm"), h("bdi", { class: "name" }, s.name),
+    s.indicator === "red" ? h("span", { class: "red-indicator", role: "img", "aria-label": "בוחן פתוח יותר מיומיים", title: "בוחן פתוח יותר מיומיים" })
+      : none ? null : h("span", { class: "pc" }, `${pct}%`)));
 }
 
 function renderSidebar(state) {
@@ -178,14 +196,39 @@ function renderSidebar(state) {
     if (!g) years.push(g = { year: y, items: [] });
     g.items.push(s);
   }
+  const grouped = years.length > 1 || (years[0] && years[0].year !== "ללא שנה");
   $("subject-list").replaceChildren(...(state.subjects.length
-    ? years.flatMap((g) => [h("div", { class: "rail-year" }, g.year), ...g.items.map((s) => railItem(state, s))])
-    : [h("p", { class: "muted small rail-empty" }, "המקצועות יופיעו כאן לפי התיקיות שלך.")]));
+    ? years.flatMap((g) => [grouped ? h("li", { class: "rail-year" }, g.year) : null, ...g.items.map((s) => railItem(state, s))].filter(Boolean))
+    : [h("li", { class: "rail-empty" }, "המקצועות יופיעו כאן לפי התיקיות שלך.")]));
+  const navView = state.view === "activity" ? "activities" : state.view;
   for (const b of document.querySelectorAll(".nav-btn")) {
-    const on = b.dataset.view === state.view;
+    const on = b.dataset.view === navView;
     b.classList.toggle("active", on);
     if (on) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
   }
+  const days = learningDaysThisMonth(state);
+  $("days-chip").replaceChildren(icon("calendar-check", 20), `${days} ימי למידה החודש`);
+  $("decisions-btn").replaceChildren(icon("inbox", 20), waiting ? h("span", { class: "dot" }) : null);
+  $("decisions-btn").setAttribute("aria-label", waiting ? `החלטות שממתינות לך: ${waiting}` : "החלטות שממתינות לך");
+  const focus = state.view === "activity";                // activity screens: icon-only sidebar, lighter background
+  $("app").classList.toggle("compact", focus);
+  document.body.classList.toggle("focus-mode", focus);
+}
+
+// Search: subjects and topics that are already loaded (local only, nothing is sent anywhere)
+function renderSearch() {
+  const q = $("search").value.trim().toLowerCase();
+  const box = $("search-results");
+  if (!q) { box.replaceChildren(); return; }
+  const hits = [];
+  for (const s of store.get().subjects) {
+    if (s.name.toLowerCase().includes(q)) hits.push({ label: s.name, kind: "מקצוע", s });
+    for (const t of s.topicsCache || []) if (t.name.toLowerCase().includes(q)) hits.push({ label: t.name, kind: s.name, s });
+  }
+  box.replaceChildren(...(hits.length ? hits.slice(0, 8).map((x) => h("button", { type: "button", role: "option",
+    onclick: () => { $("search").value = ""; box.replaceChildren(); actions.openSubject(x.s.id); } },
+    mono(identityOf(x.s.id, x.s.name), 22, "sm"), h("bdi", {}, x.label), h("small", {}, h("bdi", {}, x.kind))))
+    : [h("small", { style: { padding: "8px 10px" } }, "לא נמצא נושא או מקצוע כזה.")]));
 }
 
 // The recommended step as a small pop-up (27.11): "start" or "not now". "Not now" hides THIS
@@ -207,14 +250,14 @@ function renderNextPopup(state) {
     try { localStorage.setItem(DISMISS_KEY, recKey(next)); } catch { /* storage unavailable: hide for now only */ }
     renderNextPopup(store.get());
   };
-  const pop = h("aside", { id: "next-pop", class: "next-pop", role: "dialog", "aria-label": "הצעד המומלץ", style: sub ? subjectVars(identityOf(sub.id, sub.name)) : {} },
-    h("button", { class: "x", "aria-label": "לא עכשיו", onclick: close }, icon("close", 16)),
-    h("span", { class: "eyebrow" }, "הצעד המומלץ", sub ? [" · ", h("bdi", {}, sub.name)] : ""),
+  const pop = h("aside", { id: "next-pop", class: "next-pop glass", role: "dialog", "aria-label": "הצעד המומלץ", style: sub ? subjectVars(identityOf(sub.id, sub.name)) : {} },
+    h("button", { class: "x", type: "button", "aria-label": "לא עכשיו", onclick: close }, icon("x", 16)),
+    h("span", { class: "tag" }, icon("sparkles", 14), "הצעד המומלץ", sub ? [" · ", h("bdi", {}, sub.name)] : ""),
     h("b", {}, what, found ? [" · ", h("bdi", {}, found.t.name)] : ""),
-    h("span", { class: "muted small" }, next.reason),
+    h("span", { class: "why" }, next.reason),
     h("div", { class: "row" },
-      h("button", { class: "btn", onclick: () => { popHidden = recKey(next); actions.startRecommended(); } }, next.action === "continue" ? "להמשיך" : "להתחיל"),
-      h("button", { class: "btn ghost", onclick: close }, "לא עכשיו")));
+      h("button", { class: "btn", type: "button", onclick: () => { popHidden = recKey(next); actions.startRecommended(); } }, next.action === "continue" ? "להמשיך" : "להתחיל"),
+      h("button", { class: "btn ghost", type: "button", onclick: close }, "לא עכשיו")));
   if (old) old.replaceWith(pop); else document.body.append(pop);
 }
 
@@ -224,16 +267,17 @@ function render(state) {
   renderSidebar(state);
   renderNextPopup(state);
   const view = { home: homeView, approvals: approvalsView, subject: subjectView, activity: activityView, settings: settingsView,
-    system: systemView, enrichment: enrichmentView, help: helpView, changes: changesView, add: addView }[state.view] || homeView;
+    system: systemView, enrichment: enrichmentView, help: helpView, changes: changesView, add: addView,
+    activities: activitiesView }[state.view] || homeView;
   const main = $("view");
   const screen = `${state.view}:${state.view === "subject" ? state.subjectId : ""}:${state.result ? "result" : ""}`;
   const sid = state.view === "subject" ? state.subjectId : state.view === "activity" ? state.activitySubject : null;
   const subject = sid && state.subjects.find((s) => s.id === sid);
   const vars = sid ? subjectVars(identityOf(sid, subject && subject.name)) : {};
-  for (const k of ["--s-l1", "--s-l2", "--s-mid", "--s-strong", "--s-ink", "--s-base"]) main.style.removeProperty(k);
+  for (const k of ["--s-from", "--s-to", "--s-ink", "--s-tint", "--s-glow"]) main.style.removeProperty(k);
   for (const [k, v] of Object.entries(vars)) if (v) main.style.setProperty(k, v);
-  setSparkleAccent(sid ? vars["--s-mid"] : null);
-  main.replaceChildren(view(state, actions));
+  setSparkleAccent(sid ? vars["--s-to"] : null);
+  main.replaceChildren(view(state, actions, { learningDays: learningDaysThisMonth(state) }));
   if (screen !== lastScreen) {                      // a new screen: soft entrance, scroll to the top
     main.classList.remove("entering"); void main.offsetWidth; main.classList.add("entering");
     if (lastScreen) scrollTo({ top: 0 });
@@ -250,10 +294,16 @@ api.system().then((s) => {           // the badge tells honestly which mode is r
   $("mode-badge").textContent = s.mode === "live" ? "הנתונים שלך · מוצפן במחשב" : "מצב הדגמה · נתונים מומצאים";
   $("mode-badge").classList.toggle("live", s.mode === "live");
 }).catch(() => {});
-$("brand").prepend(brandMark(34));
+$("brand").prepend(brandMark(40));
+$("brand").addEventListener("click", () => actions.go("home"));
+$("search-icon").replaceWith(icon("search", 20));
+$("search").addEventListener("input", renderSearch);
+$("search").addEventListener("keydown", (e) => { if (e.key === "Escape") { e.target.value = ""; renderSearch(); } });
+$("decisions-btn").addEventListener("click", () => actions.go("approvals"));
 for (const b of document.querySelectorAll(".nav-btn")) {
-  b.prepend(icon(b.dataset.icon));
-  b.addEventListener("click", () => actions.go(b.dataset.view));
+  b.prepend(icon(b.dataset.icon, 20));
+  b.title = b.textContent.trim();
+  b.addEventListener("click", () => b.dataset.view === "subject" ? actions.openSubjects() : actions.go(b.dataset.view));
 }
 startSparkles();
 actions.go("home");

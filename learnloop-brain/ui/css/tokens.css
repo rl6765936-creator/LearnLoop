@@ -1,94 +1,92 @@
 /* LearnLoop design tokens – the ONLY place colors, type, spacing, radii, shadows and motion are defined.
-   Direction 27.11.2026 "A world of learning": LearnLoop's frame is cream, white and peach, red marks the
-   main action everywhere, gold is for stars and achievements. Every subject brings its own five-tone palette
-   (identity.js). Knowledge states have their own fixed colors and glyphs. No brown or earth tones.
-   Subject colors (identity.js) and knowledge-state colors (below) are deliberately separate palettes. */
+   Direction approved 8.12.2026: "אור של זריחה" – soft pastel gradient + glassmorphism
+   (design/learnloop-design-system-and-screens.md, mockups 01/02/04/08).
+   Hierarchy (mandatory): 1. pink + peach  2. butter + gold  3. sky + teal  4. pearl  5. purple – text only.
+   Purple is never the fill of a button, card or background. */
 :root {
-  /* type – files in /fonts (fonts.css); Windows fonts are the fallback, nothing loads from the internet */
-  --font-head: "Frank Ruhl Libre", "David", "Narkisim", serif;
-  --font-body: "IBM Plex Sans Hebrew", "Segoe UI", "Gisha", "Arial Hebrew", system-ui, sans-serif;
+  /* type – files in /fonts (fonts.css); nothing loads from the internet */
+  --font-head: "Rubik", "Assistant", "Segoe UI", "Arial Hebrew", system-ui, sans-serif;
+  --font-body: "Assistant", "Rubik", "Segoe UI", "Arial Hebrew", system-ui, sans-serif;
   --font-code: "IBM Plex Mono", "Cascadia Code", Consolas, monospace;
 
-  /* the brand palette (mandatory values) */
-  --peach: #F9C6B8;          /* identity */
-  --peach-light: #FCE0D6;
-  --red: #D94B4B;            /* emphasis, brand red */
-  --red-soft: #F4A09A;
-  --gold: #E8B84A;           /* stars, achievements, progress */
-  --cream: #FFF8F2;          /* page */
-  --white: #FFFFFF;
+  /* palette */
+  --pink: #F58EAA; --peach: #FFAD8D; --butter: #FFE18A; --gold: #F5BD55;
+  --sky: #91D2EF; --teal: #78CFC6; --pearl: #FFF9F5;
+  --ink: #51416D;                       /* text, icons and small details ONLY */
+  --ink2: rgba(81, 65, 109, .62);       /* secondary text */
+  --ink3: rgba(81, 65, 109, .42);       /* tertiary text, labels */
+  --line: rgba(81, 65, 109, .07);       /* hairlines inside cards */
+  --track: rgba(81, 65, 109, .08);      /* progress track */
 
-  /* derived for readability (AA contrast) */
-  --primary: #C73E3E;        /* main action buttons: white text 5.0:1 */
-  --primary-hover: #B23434;
-  --on-primary: #FFFFFF;
-  --red-ink: #B53636;        /* red text 5.6:1 on cream */
-  --gold-ink: #8F6508;       /* gold text 5.0:1 on cream */
-  --gold-soft: #F3D488;      /* gold lines, focus */
-  --gold-wash: #FFF3D6;      /* achievement backgrounds */
-  --peach-wash: #FFEDE5;     /* quiet panels, active navigation */
+  /* text on color (AA) */
+  --pink-ink: #C2577A; --pink-link: #D9668A; --pink-mark: #E9789A;
+  --gold-ink: #B07A14; --sky-ink: #3D86A8; --teal-ink: #3E9C93; --teal-deep: #2F7F77; --peach-ink: #9A5A3C;
 
-  /* ink: a neutral charcoal with a cool tint – never brown */
-  --ink: #3A3540;            /* body text 11:1 */
-  --ink-strong: #2E2A33;     /* headings 13:1 */
-  --ink-soft: #625A68;       /* secondary text 6.3:1 */
+  /* primary action */
+  --grad-primary: linear-gradient(135deg, #F07FA0, #FF9F7E);
+  --grad-brand: linear-gradient(135deg, var(--pink), var(--peach) 60%, var(--butter));
+  --grad-tinted: linear-gradient(120deg, rgba(245, 142, 170, .42) 0%, rgba(255, 173, 141, .38) 45%, rgba(255, 225, 138, .42) 100%);
 
-  /* surfaces and lines */
-  --surface: #FFFFFF;        /* cards */
-  --sunken: #FFF4EE;         /* inputs, code, inner tiles */
-  --line: #F2D3C8;           /* borders */
-  --line-soft: #F7E4DC;      /* hairlines inside cards */
-  --mauve: #C9B4D6; --rose: #F4A09A;
+  /* knowledge states (fixed colors, always paired with a glyph) */
+  --st-understood: linear-gradient(90deg, var(--teal), var(--sky));
+  --st-learning: linear-gradient(90deg, var(--butter), var(--gold));
+  --st-reinforce: linear-gradient(90deg, var(--peach), var(--pink));
+  --st-new: rgba(81, 65, 109, .1);
+  --st-understood-dot: var(--teal); --st-learning-dot: var(--gold); --st-reinforce-dot: var(--pink); --st-new-dot: rgba(81, 65, 109, .18);
 
-  /* feedback */
-  --alert: #D94B4B;          /* the red indicator next to a subject (quiz open > 2 days) and errors */
-  --ok-ink: #2F7D5B;
+  /* background: one continuous gradient, fixed */
+  --page-bg:
+    radial-gradient(120% 90% at 100% 0%, rgba(245, 142, 170, .55) 0%, rgba(245, 142, 170, 0) 55%),
+    radial-gradient(90% 80% at 0% 0%, rgba(255, 225, 138, .65) 0%, rgba(255, 225, 138, 0) 60%),
+    radial-gradient(110% 90% at 15% 100%, rgba(255, 173, 141, .55) 0%, rgba(255, 173, 141, 0) 60%),
+    radial-gradient(80% 70% at 85% 100%, rgba(255, 249, 245, 1) 0%, rgba(255, 249, 245, 0) 70%),
+    linear-gradient(160deg, #FFE4E8 0%, #FFEFE6 45%, #FFF6E4 100%);
+  /* activity screens: ~30% lighter, for focus */
+  --page-bg-focus:
+    radial-gradient(120% 90% at 100% 0%, rgba(245, 142, 170, .38) 0%, rgba(245, 142, 170, 0) 55%),
+    radial-gradient(90% 80% at 0% 0%, rgba(255, 225, 138, .5) 0%, rgba(255, 225, 138, 0) 60%),
+    radial-gradient(110% 90% at 15% 100%, rgba(255, 173, 141, .4) 0%, rgba(255, 173, 141, 0) 60%),
+    linear-gradient(160deg, #FFEDEF 0%, #FFF4EE 45%, #FFF9EE 100%);
 
-  /* knowledge states (approved four): own fixed colors, always paired with a glyph and a word; never a subject color */
-  --state-understood: #B7860F;       /* gold star – stroke */
-  --state-understood-fill: #E8B84A;
-  --state-learning: #4A4453;         /* half circle in ink */
-  --state-learning-fill: #5B5563;
-  --state-reinforce: #C2416B;        /* ring with a dot, deep rose */
-  --state-reinforce-fill: #C2416B;
-  --state-new: #8C8590;              /* dashed ring: no evidence yet */
+  /* glass */
+  --glass-bg: linear-gradient(150deg, rgba(255, 252, 250, .78), rgba(255, 249, 245, .48));
+  --glass-border: 1px solid rgba(255, 255, 255, .85);
+  --glass-blur: blur(26px) saturate(150%);
+  --glass-shadow: 0 24px 60px -28px rgba(214, 110, 130, .45), 0 2px 6px rgba(245, 142, 170, .08), inset 0 1px 0 rgba(255, 255, 255, .95);
+  --glass2-bg: rgba(255, 255, 255, .5);
+  --glass2-border: 1px solid rgba(255, 255, 255, .85);
+  --white-btn: #fff;
 
-  /* subject palette: set per element by identity.js (default: LearnLoop peach) */
-  --s-l1: #FFF4EE; --s-l2: #FCE0D6; --s-mid: #F9C6B8; --s-strong: #D94B4B; --s-ink: #B53636; --s-base: var(--s-mid);
+  /* subject identity: set per element by components.js */
+  --s-from: #FFD36E; --s-to: #F5BD55; --s-ink: #B07A14; --s-tint: rgba(255, 225, 138, .9); --s-glow: rgba(245, 189, 85, .95);
 
-  /* space, radius, depth, motion */
-  --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 20px; --space-6: 24px; --space-8: 32px; --space-10: 40px; --space-12: 56px;
-  --r-shell: 32px; --r-card: 24px; --r-tile: 16px; --r-control: 14px; --r-pill: 999px;
-  --shadow-soft: 0 10px 30px -18px rgba(217, 75, 75, .30), 0 2px 6px -2px rgba(217, 120, 100, .12);
-  --shadow-lift: 0 22px 44px -22px rgba(217, 75, 75, .42), 0 4px 10px -4px rgba(217, 120, 100, .18);
-  --focus-ring: 0 0 0 3px rgba(232, 184, 74, .6);
+  /* space, radius, motion */
+  --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 20px; --space-6: 24px; --space-8: 32px;
+  --gap: 20px;
+  --r-shell: 28px; --r-card: 26px; --r-item: 18px; --r-btn: 15px; --r-mono: 17px; --r-chip: 20px;
+  --focus-ring: 0 0 0 3px rgba(245, 142, 170, .45);
   --ease: cubic-bezier(.2, .7, .2, 1);
-  --bounce: cubic-bezier(.34, 1.56, .64, 1);
-  --t-fast: 160ms; --t-mid: 320ms; --t-slow: 900ms;
-
-  /* legacy names still used in a few places */
-  --bg: var(--cream); --text: var(--ink); --muted: var(--ink-soft);
+  --t-fast: 160ms; --t-mid: 240ms; --t-slow: 900ms;
   color-scheme: light;
 }
 
+/* Dark mode: a very deep night-purple with a dim sunrise; glass is white at 8–12%. Same color hierarchy. */
 @media (prefers-color-scheme: dark) {
   :root {
-    --cream: #1F1A22; --surface: #2A2330; --sunken: #241E2A; --peach-wash: #3A2A31; --peach-light: #4A3138;
-    --line: #4A3A44; --line-soft: #3A2F38;
-    --ink: #F4E9EC; --ink-strong: #FFF6F6; --ink-soft: #C9B9C2;
-    --red-ink: #FF9A92; --gold-ink: #F3D488; --gold-wash: #3A3220; --ok-ink: #8ED1B0; --alert: #FF7A70;
-    --state-understood: #F3C95E; --state-learning: #D9D0E0; --state-reinforce: #F08FB0; --state-new: #A69DA9;
-    --state-reinforce-fill: #D9608A; --state-learning-fill: #8E869A;
-    --shadow-soft: 0 10px 28px -18px rgba(0, 0, 0, .6); --shadow-lift: 0 22px 44px -22px rgba(0, 0, 0, .7);
+    --ink: #F3EAF5; --ink2: rgba(243, 234, 245, .7); --ink3: rgba(243, 234, 245, .5);
+    --line: rgba(255, 255, 255, .08); --track: rgba(255, 255, 255, .1); --st-new: rgba(255, 255, 255, .14); --st-new-dot: rgba(255, 255, 255, .3);
+    --pink-ink: #FF9DB8; --pink-link: #FF9DB8; --gold-ink: #FFD27A; --sky-ink: #A9DDF5; --teal-ink: #8EE0D7; --teal-deep: #8EE0D7; --peach-ink: #FFC2A8;
+    --page-bg:
+      radial-gradient(120% 90% at 100% 0%, rgba(245, 142, 170, .22) 0%, rgba(245, 142, 170, 0) 55%),
+      radial-gradient(90% 80% at 0% 0%, rgba(255, 225, 138, .14) 0%, rgba(255, 225, 138, 0) 60%),
+      radial-gradient(110% 90% at 15% 100%, rgba(255, 173, 141, .16) 0%, rgba(255, 173, 141, 0) 60%),
+      linear-gradient(160deg, #1D1626 0%, #221A2C 45%, #261C25 100%);
+    --page-bg-focus: var(--page-bg);
+    --glass-bg: linear-gradient(150deg, rgba(255, 255, 255, .12), rgba(255, 255, 255, .08));
+    --glass-border: 1px solid rgba(255, 255, 255, .14);
+    --glass-shadow: 0 24px 60px -28px rgba(0, 0, 0, .6), inset 0 1px 0 rgba(255, 255, 255, .12);
+    --glass2-bg: rgba(255, 255, 255, .07); --glass2-border: 1px solid rgba(255, 255, 255, .1);
+    --white-btn: rgba(255, 255, 255, .12);
     color-scheme: dark;
   }
-}
-
-/* Derived subject colors are recomputed on every element, so a subject set on a container colors
-   everything inside it (a custom property defined only on :root would keep the root's value). */
-* { --s-text: var(--s-ink); --s-tint: var(--s-l1); --s-wash: var(--s-l2); }
-@media (prefers-color-scheme: dark) {
-  * { --s-text: var(--s-mid);
-      --s-tint: color-mix(in srgb, var(--s-mid) 16%, var(--surface));
-      --s-wash: color-mix(in srgb, var(--s-mid) 24%, var(--surface)); }
 }

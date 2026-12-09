@@ -11,32 +11,44 @@
   <script type="module" src="/js/main.js"></script>
 </head>
 <body>
-  <header class="topbar">
-    <div class="topbar-inner">
-      <span class="brand" id="brand">LearnLoop</span>
-      <nav class="mainnav" aria-label="ניווט ראשי">
-        <button class="nav-btn" data-view="home" data-icon="home">הבית</button>
-        <button class="nav-btn" data-view="add" data-icon="plus">הוספה</button>
-        <button class="nav-btn" data-view="enrichment" data-icon="spark">העשרה</button>
-        <button class="nav-btn" data-view="approvals" data-icon="decisions">החלטות <span id="approval-count" class="count"></span></button>
-        <button class="nav-btn" data-view="changes" data-icon="changes">מה השתנה</button>
-        <button class="nav-btn" data-view="help" data-icon="help">איך זה עובד</button>
-        <button class="nav-btn quiet" data-view="system" data-icon="system">מצב המערכת</button>
-        <button class="nav-btn quiet" data-view="settings" data-icon="settings">הגדרות</button>
+  <div class="app" id="app">
+    <aside class="side glass" aria-label="ניווט">
+      <button class="logo" id="brand" type="button" aria-label="LearnLoop – לבית"><b>Learn<span>Loop</span></b></button>
+      <nav class="nav" aria-label="מרחבי למידה">
+        <button class="nav-btn" data-view="home" data-icon="house" type="button"><span class="label">בית</span></button>
+        <button class="nav-btn" data-view="subject" data-icon="layers" type="button"><span class="label">המקצועות שלי</span></button>
+        <ul id="subject-list" class="subject-list"></ul>
+        <button class="nav-btn" data-view="activities" data-icon="list-checks" type="button"><span class="label">בחנים ופעילויות</span></button>
+        <button class="nav-btn extra" data-view="add" data-icon="plus" type="button"><span class="label">הוספה</span></button>
+        <button class="nav-btn extra" data-view="enrichment" data-icon="sparkles" type="button"><span class="label">העשרה</span></button>
+        <div class="navlabel">המערכת</div>
+        <button class="nav-btn" data-view="approvals" data-icon="inbox" type="button"><span class="label">החלטות ממתינות</span><span id="approval-count" class="cnt"></span></button>
+        <button class="nav-btn extra" data-view="changes" data-icon="history" type="button"><span class="label">מה השתנה</span></button>
+        <button class="nav-btn" data-view="system" data-icon="shield-check" type="button"><span class="label">מקורות והרשאות</span></button>
+        <button class="nav-btn" data-view="settings" data-icon="settings" type="button"><span class="label">הגדרות</span></button>
+        <button class="nav-btn extra" data-view="help" data-icon="circle-help" type="button"><span class="label">איך זה עובד</span></button>
       </nav>
-      <span class="badge" id="mode-badge">מצב הדגמה · נתונים מומצאים</span>
-    </div>
-  </header>
-  <div class="frame">
-    <aside class="rail" aria-label="המקצועות שלי">
-      <div class="rail-head">
-        <b>המקצועות שלי</b>
-        <span class="muted small">לחיצה על מקצוע פותחת אותו</span>
+      <div class="motto">
+        <small>LEARNING WITH NO EXTRA LOAD</small>
+        <p>למידה בלי עומס נוסף</p>
+        <span>מנות קצרות, בקצב שלך. המערכת זוכרת מה כבר יודעים ומה כדאי לחזק.</span>
+        <span class="mode" id="mode-badge">מצב הדגמה · נתונים מומצאים</span>
       </div>
-      <div id="subject-list" class="rail-list"></div>
     </aside>
-    <main id="view" class="view" tabindex="-1"></main>
+    <div class="main">
+      <header class="top">
+        <div class="search glass" role="search">
+          <span id="search-icon"></span>
+          <input id="search" type="text" autocomplete="off" placeholder="חיפוש נושא, בוחן או פרויקט..." aria-label="חיפוש נושא או מקצוע">
+          <div id="search-results" class="search-results glass" role="listbox" aria-label="תוצאות חיפוש"></div>
+        </div>
+        <div class="sp"></div>
+        <div class="tchip glass" id="days-chip"></div>
+        <button class="icbtn glass" id="decisions-btn" type="button" aria-label="החלטות שממתינות לך"></button>
+      </header>
+      <main id="view" class="view" tabindex="-1"></main>
+    </div>
   </div>
-  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <div id="toast" class="toast glass" role="status" aria-live="polite"></div>
 </body>
 </html>

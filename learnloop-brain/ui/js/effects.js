@@ -3,13 +3,14 @@
 const reduced = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 const finePointer = () => window.matchMedia?.("(hover: hover) and (pointer: fine)").matches;
 
-// Gold is always the base of the trail; about a quarter of the sparks take the color of the world you
-// are in (the subject's color inside a subject, soft red on the home page).
-const GOLD = ["232,184,74", "232,184,74", "242,199,95"];
-let accent = "244,160,154";
+// Pink and gold are the base of the trail; about a quarter of the sparks take the color of the space you
+// are in (the subject's color inside a subject, peach on the home page).
+const GOLD = ["245,142,170", "245,142,170", "245,189,85"];
+const PEACH = "255,173,141";
+let accent = PEACH;
 export function setSparkleAccent(hex) {
   const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex || "");
-  accent = m ? [1, 2, 3].map((i) => parseInt(m[i], 16)).join(",") : "244,160,154";
+  accent = m ? [1, 2, 3].map((i) => parseInt(m[i], 16)).join(",") : PEACH;
 }
 
 // ---------- gold sparkle trail: one fixed canvas, never intercepts clicks ----------
