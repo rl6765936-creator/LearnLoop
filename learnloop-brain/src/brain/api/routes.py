@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import re
 
+from brain.domain import study
 from brain.activities import ActivityError
 from brain.contracts import ContractError
 from brain.i18n import t
@@ -30,6 +31,9 @@ def handle(app, method: str, path: str, body: dict | None = None) -> tuple[int, 
         match = rx.match(path)
         if match and m == method:
             try:
+                if method == "GET":           # read-only: index evidence once per request
+                    with study.read_scope():
+                        return 200, fn(app, body or {}, **match.groupdict())
                 return 200, fn(app, body or {}, **match.groupdict())
             except (ActivityError, ContractError, ValueError) as e:
                 return 400, {"error": str(e)[:200]}
@@ -46,6 +50,12 @@ def handle(app, method: str, path: str, body: dict | None = None) -> tuple[int, 
 @route("GET", "/api/subjects")
 def subjects(app, body):
     return {"subjects": app.subject_spaces()}
+
+
+@route("GET", "/api/overview")
+def overview(app, body):
+    """Light summary of ALL subjects in one call (the UI used to load every full dashboard)."""
+    return {"subjects": app.overview()}
 
 
 @route("GET", r"/api/subjects/(?P<sid>[\w-]+)/dashboard")
@@ -150,6 +160,10 @@ def start_track(app, body, sid):
 
 @route("POST", "/api/cycle")
 def cycle(app, body):
+    scheduler = getattr(app, "scheduler", None)
+    if scheduler is not None:        # the running program: first files now, the rest in the background
+        from brain.api.server import DRAIN_BATCH
+        return scheduler.start("user_request", DRAIN_BATCH)
     result = app.run_cycle()
     app.commit()
     return result

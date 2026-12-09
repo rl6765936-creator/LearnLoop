@@ -13,6 +13,7 @@ async function call(method, path, body) {
 
 export const api = {
   subjects: () => call("GET", "/api/subjects"),
+  overview: () => call("GET", "/api/overview"),
   dashboard: (id) => call("GET", `/api/subjects/${encodeURIComponent(id)}/dashboard`),
   history: (topicId) => call("GET", `/api/topics/${encodeURIComponent(topicId)}/history`),
   approvals: () => call("GET", "/api/approvals"),

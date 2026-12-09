@@ -137,9 +137,8 @@ export function weekBars(state) {
   const now = new Date();
   const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - now.getDay());
   const counts = [0, 0, 0, 0, 0, 0];
-  for (const s of state.subjects) for (const r of s.timelineCache || []) {
-    if (r.what !== "evidence created" || r.why === "ראיה מחומר הלימוד") continue;
-    const i = Math.floor((new Date(String(r.at).slice(0, 10) + "T12:00:00") - start) / 86400000);
+  for (const s of state.subjects) for (const d of s.learningDays || []) {
+    const i = Math.floor((new Date(d + "T12:00:00") - start) / 86400000);
     if (i >= 0 && i < 6) counts[i] += 1;
   }
   const max = Math.max(1, ...counts);

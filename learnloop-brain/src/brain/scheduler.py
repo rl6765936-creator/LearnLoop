@@ -24,6 +24,10 @@ class CycleScheduler:
         self.app = app
         self.settings = (settings or app.settings).schedule
         self.deferred_since: str | None = None
+        # A started cycle continues in small steps (DRAIN_BATCH files at a time) so the website is
+        # never blocked for the whole cycle. drain_left = files of this cycle not yet processed.
+        self.drain_left = 0
+        self.drain_trigger = "scheduled"
 
     # ------------------------------------------------------------------ decision
     def pending(self) -> tuple[int, int]:
@@ -56,8 +60,31 @@ class CycleScheduler:
         return "scheduled" if due else "accumulation"
 
     # ------------------------------------------------------------------ action
-    def tick(self, now: datetime | None = None) -> dict:
+    def start(self, trigger: str, batch: int | None) -> dict:
+        """Run the first step of a cycle now; with a batch size, the rest follows in later steps."""
+        total = len(self.app.ingestion.inbox)
+        result = self.app.run_cycle(trigger=trigger, limit=batch)
+        self.app.commit()
+        self.drain_trigger = trigger
+        self.drain_left = 0 if batch is None or self._stopped(result) else max(0, total - result["processed"])
+        return result
+
+    def continue_drain(self, batch: int) -> dict:
+        result = self.app.run_cycle(trigger=self.drain_trigger, limit=batch)
+        self.app.commit()
+        self.drain_left = 0 if self._stopped(result) or not self.app.ingestion.inbox \
+            else max(0, self.drain_left - max(1, result["processed"]))
+        return result
+
+    @staticmethod
+    def _stopped(result: dict) -> bool:
+        return bool(result.get("held") or result.get("budget_exhausted")) or result.get("processed", 0) == 0
+
+    def tick(self, now: datetime | None = None, batch: int | None = None) -> dict:
         now = now or datetime.fromisoformat(self.app.repo.clock())
+        if self.drain_left > 0 and self.app.ingestion.inbox:
+            return {"decision": "continued", "result": self.continue_drain(batch or 3)}
+        self.drain_left = 0
         decision = self.decide(now)
         if decision == "deferred_studying":
             if self.deferred_since is None:              # recorded once per deferral, not every tick
@@ -67,9 +94,7 @@ class CycleScheduler:
             return {"decision": decision, "notice_key": "notice.cycle_later"}
         if decision in ("scheduled", "accumulation"):
             self.deferred_since = None
-            result = self.app.run_cycle(trigger=decision)
-            self.app.commit()
-            return {"decision": decision, "result": result}
+            return {"decision": decision, "result": self.start(decision, batch)}
         return {"decision": decision}
 
     def status(self, now: datetime | None = None) -> dict:

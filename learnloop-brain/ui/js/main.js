@@ -37,13 +37,16 @@ async function guarded(fn) {
 async function refresh() {
   const [{ subjects }, { approvals }, { next }, { log }, { classifications }, schedule, { strengths }] = await Promise.all(
     [api.subjects(), api.approvals(), api.next(), api.log(), api.classifications(), api.schedule(), api.strengths()]);
-  const boards = await Promise.all(subjects.map((s) => api.dashboard(s.id).catch(() => null)));
-  subjects.forEach((s, i) => {
-    s.topicsCache = boards[i] ? boards[i].topics : [];
-    s.mastery = boards[i] ? boards[i].estimated_mastery : null;   // display only: computed by the server
-    s.timelineCache = boards[i] ? boards[i].timeline || [] : [];  // display only: "learning days this month"
-    s.projectCache = boards[i] ? boards[i].project_progress || null : null;
-    s.workMinutes = boards[i] ? boards[i].work_minutes_7d || 0 : 0;
+  // ONE light call for all subjects (loading every full subject page here made the site hang)
+  const { subjects: light } = await api.overview();
+  const byId = new Map(light.map((x) => [x.id, x]));
+  subjects.forEach((s) => {
+    const o = byId.get(s.id);
+    s.topicsCache = o ? o.topics : [];
+    s.mastery = s.mastery_percent === null || s.mastery_percent === undefined ? null : s.mastery_percent / 100;   // computed by the server
+    s.learningDays = o ? o.learning_days : [];          // days with answers (not material that was read)
+    s.projectCache = o ? o.project_progress || null : null;
+    s.workMinutes = o ? o.work_minutes_7d || 0 : 0;
   });
   setIdentities(assignIdentities(subjects));
   store.set({ subjects, approvals, next, log, classifications, schedule, strengths });
@@ -170,8 +173,7 @@ const actions = {
 // Display only. Study material that was merely read does not count, and there is no streak.
 function learningDaysThisMonth(state) {
   const month = new Date().toISOString().slice(0, 7), days = new Set();
-  for (const s of state.subjects) for (const r of s.timelineCache || [])
-    if (r.what === "evidence created" && r.why !== "ראיה מחומר הלימוד" && String(r.at).startsWith(month)) days.add(String(r.at).slice(0, 10));
+  for (const s of state.subjects) for (const d of s.learningDays || []) if (d.startsWith(month)) days.add(d);
   return days.size;
 }
 

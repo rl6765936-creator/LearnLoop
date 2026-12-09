@@ -194,6 +194,9 @@ def _main_live(args):
         server.server_close()
 
 
+DRAIN_BATCH = 3          # files per step of a cycle; the lock is released between steps
+
+
 def start_scheduler(app, lock: Lock, stop: Event, every_s: float = 60.0) -> Thread:
     """spec §35: check once a minute whether the two-hour cycle or an early trigger is due.
     Runs only while this program runs ("while the computer is running")."""
@@ -202,11 +205,12 @@ def start_scheduler(app, lock: Lock, stop: Event, every_s: float = 60.0) -> Thre
     app.scheduler = scheduler
 
     def loop():
-        while not stop.wait(every_s):
+        while not stop.wait(0.3 if scheduler.drain_left else every_s):
             with lock:
                 try:
-                    scheduler.tick()
+                    scheduler.tick(batch=DRAIN_BATCH)
                 except Exception as e:          # never crash the server; record the error kind only
+                    scheduler.drain_left = 0
                     app.repo.record("cycle", "scheduled", "error", None, {"error": type(e).__name__},
                                     "scheduler error", "autonomous")
 

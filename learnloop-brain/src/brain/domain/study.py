@@ -22,12 +22,42 @@ Classification questions:
 
 from __future__ import annotations
 
+from contextlib import contextmanager
 from dataclasses import asdict
 
 from brain.domain.models import STUDY_STATUSES, StudyContext
 from brain.i18n import msg
 
 DECIDABLE = ("completed", "active", "not_studied")
+
+# Read scope: while a READ-ONLY request runs, evidence is indexed by topic once instead of being
+# scanned again for every topic (a subject with hundreds of topics made pages take minutes).
+# Outside a read scope every call scans as before, so writes never see a stale index.
+_scope: dict | None = None
+
+
+@contextmanager
+def read_scope():
+    global _scope
+    outer = _scope
+    _scope = {} if outer is None else outer
+    try:
+        yield
+    finally:
+        _scope = outer
+
+
+def evidence_of(repo, topic_id: str) -> list:
+    if _scope is None:
+        return [e for e in repo.evidence.values() if e.topic_id == topic_id]
+    key = ("ev", id(repo))
+    index = _scope.get(key)
+    if index is None:
+        index = {}
+        for e in repo.evidence.values():
+            index.setdefault(e.topic_id, []).append(e)
+        _scope[key] = index
+    return index.get(topic_id, [])
 
 
 def context_key(source_id: str, collection: str, subject_id: str) -> tuple[str, str, str]:
@@ -123,13 +153,18 @@ def pending_questions(repo) -> list[dict]:
 
 # --------------------------------------------------------------------------- derived views
 def _ctx_by_id(repo) -> dict:
+    if _scope is not None:
+        key = ("ctx", id(repo))
+        if key not in _scope:
+            _scope[key] = {c.id: c for c in repo.study_contexts.values()}
+        return _scope[key]
     return {c.id: c for c in repo.study_contexts.values()}
 
 
 def assessment_status(repo, topic_id: str) -> str:
     """assessed = there is evidence of HER knowledge (not exposure, not AI work)."""
-    for e in repo.evidence.values():
-        if e.topic_id == topic_id and e.type != "exposure" and e.counts_as_user_ability \
+    for e in evidence_of(repo, topic_id):
+        if e.type != "exposure" and e.counts_as_user_ability \
                 and e.authorship != "ai":
             return "assessed"
     return "not_assessed"
@@ -140,8 +175,8 @@ def topic_study(repo, topic_id: str) -> dict:
     difference between periods (several statuses = 'mixed', with the list)."""
     by_id = _ctx_by_id(repo)
     contexts = {}
-    for e in repo.evidence.values():
-        if e.topic_id == topic_id and e.context_id in by_id:
+    for e in evidence_of(repo, topic_id):
+        if e.context_id in by_id:
             c = by_id[e.context_id]
             contexts[c.id] = {"collection": c.collection, "period": c.period, "study_status": c.study_status}
     statuses = sorted({c["study_status"] for c in contexts.values()})

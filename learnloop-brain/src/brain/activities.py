@@ -79,11 +79,11 @@ class ActivityService:
         retention = self.settings.mastery.retention_days
 
         def rank(t: Topic):
-            last = self._last_graded_days(t)
             if t.state == "reinforce":
                 return (0, t.name)
             if t.state in ("new", "learning"):
                 return (1, t.name)
+            last = self._last_graded_days(t) if t.state == "understood" else 0
             if t.state == "understood" and (last is None or last > retention):
                 return (2, t.name)
             return (3, t.name)
@@ -213,8 +213,8 @@ class ActivityService:
         return topic, {}
 
     def _last_graded_days(self, topic: Topic) -> float | None:
-        dates = [e.occurred_at for e in self.repo.evidence.values()
-                 if e.topic_id == topic.id and e.score is not None and e.occurred_at]
+        dates = [e.occurred_at for e in study.evidence_of(self.repo, topic.id)
+                 if e.score is not None and e.occurred_at]
         if not dates:
             return None
         return (self._now() - datetime.fromisoformat(max(dates))).total_seconds() / 86400

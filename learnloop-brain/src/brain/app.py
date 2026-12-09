@@ -26,6 +26,9 @@ from brain.settings import Settings
 from brain.supervisor import Supervisor
 
 
+TIMELINE_KEEP = 40     # latest changes shown on a subject page (the full history stays saved)
+
+
 def _utc_now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
@@ -156,8 +159,9 @@ class LearnLoopApp:
                             "study_status": ctx.study_status, "period": ctx.period})
         return out
 
-    def run_cycle(self, trigger: str = "user_request") -> dict:
-        """trigger: user_request (explicit – spec §35 early trigger) | scheduled | accumulation."""
+    def run_cycle(self, trigger: str = "user_request", limit: int | None = None) -> dict:
+        """trigger: user_request (explicit – spec §35 early trigger) | scheduled | accumulation.
+        limit: process at most this many files now (the scheduler continues with the rest)."""
         self.last_cycle_at = self.repo.clock()
         hold = getattr(self.supervisor.deps.model, "hold_reason", lambda: None)()
         if hold:
@@ -177,17 +181,21 @@ class LearnLoopApp:
             return {"processed": 0, "waiting": waiting, "failed": 0, "rejected": [], "duplicates": 0,
                     "budget_exhausted": True,
                     "summary": t("credit.exhausted" if credit else "budget.exhausted", self.lang)}
-        batch = self.ingestion.take()
+        batch = self.ingestion.take(limit)
         summary = self.supervisor.run_cycle([{"type": "content", "envelope": e} for e in batch])
         failed = set(summary.failed)
-        self.ingestion.put_back([e for e in batch if e["file"]["rel_path"] in failed])
+        retry = [e for e in batch if e["file"]["rel_path"] in failed]
+        if limit is None:
+            self.ingestion.put_back(retry)
+        else:                      # in small steps: failed files wait at the END, so they are not retried in a loop
+            self.ingestion.inbox.extend(retry)
         text = summary.text(self.lang)
         self.cycle_log.append(text)
         self._weekly_enrichment()
         if batch:
             self.repo.record("cycle", trigger, "ran", None, {"files": len(batch)}, msg("h.cycle_ran", trigger_key=f"trigger.{trigger}"),
                              "user" if trigger == "user_request" else "autonomous")
-        return {"processed": len(batch), "waiting": len(summary.waiting), "failed": len(summary.failed),
+        return {"processed": len(batch), "left": len(self.ingestion.inbox), "waiting": len(summary.waiting), "failed": len(summary.failed),
                 "rejected": summary.rejected, "duplicates": summary.duplicates, "summary": text}
 
     def _weekly_enrichment(self) -> None:
@@ -265,12 +273,31 @@ class LearnLoopApp:
                       key=lambda x: (x["year"] or "~", x["name"].casefold()))
 
     def dashboard(self, subject_id: str) -> dict:
-        """Progress overview of one subject (spec §41)."""
+        """Progress overview of one subject (spec §41). Built from indexes made once, so a subject
+        with hundreds of topics opens quickly."""
+        name = self.repo.subjects[subject_id].name
         topics = [t for t in self.repo.topics.values() if t.subject_id == subject_id]
         ids = {t.id for t in topics}
         scored = [t.score for t in topics if t.score is not None]
+        ev_count: Counter = Counter(e.topic_id for e in self.repo.evidence.values() if e.topic_id in ids)
+        skills_of: dict[str, list[str]] = {}
+        for k in self.repo.skills.values():
+            if k.topic_id in ids:
+                skills_of.setdefault(k.topic_id, []).append(k.name)
+        timeline = [r for r in self.repo.history
+                    if r.entity_id in ids
+                    or (r.entity == "evidence" and (r.after or {}).get("topic_id") in ids)][-TIMELINE_KEEP:]
+        with study.read_scope():
+            topic_rows = [{"id": t.id, "name": t.name, "state": t.state, "score": t.score,
+                           "confidence": t.confidence,
+                           "study": study.topic_study(self.repo, t.id),
+                           "skills": sorted(skills_of.get(t.id, [])),
+                           "assessment": study.assessment_status(self.repo, t.id),
+                           "evidence": ev_count.get(t.id, 0)}
+                          for t in sorted(topics, key=lambda t: t.name)]
+            track = self.activities.track_status(subject_id)
         return {
-            "subject": self.repo.subjects[subject_id].name,
+            "subject": name,
             "subject_id": subject_id,
             "year": self.repo.year_of(subject_id),
             "learned": [t.name for t in topics if t.state == "understood"],
@@ -282,28 +309,38 @@ class LearnLoopApp:
             "estimated_mastery": round(sum(scored) / len(scored), 2) if scored else None,
             "assessment_model": self.mastery.name,        # 'bayesian' = the approved formula
             "show_confidence": self.settings.mastery.show_confidence,
-            "topics": [{"id": t.id, "name": t.name, "state": t.state, "score": t.score,
-                        "confidence": t.confidence,
-                        "study": study.topic_study(self.repo, t.id),
-                        "skills": sorted(k.name for k in self.repo.skills.values() if k.topic_id == t.id),
-                        "assessment": study.assessment_status(self.repo, t.id),
-                        "evidence": sum(1 for e in self.repo.evidence.values() if e.topic_id == t.id)}
-                       for t in sorted(topics, key=lambda t: t.name)],
+            "topics": topic_rows,
             "skill_map": [{"from": self.repo.topics[e.src].name, "to": self.repo.topics[e.dst].name,
                            "kind": e.kind} for e in self.repo.edges if e.src in ids and e.dst in ids]
                          + [{"from": self.repo.skills[e.src].name, "to": self.repo.topics[e.dst].name, "kind": "partOf"}
                             for e in self.repo.edges if e.kind == "partOf" and e.src in self.repo.skills
                             and e.dst in ids],
             "timeline": [{"at": r.at, "what": f"{r.entity} {r.action}", "mode": r.mode,
-                          "why": render(r.reason, self.lang)}
-                         for r in self.repo.history
-                         if r.entity_id in ids or (r.entity == "evidence" and (r.after or {}).get("topic_id") in ids)],
+                          "why": render(r.reason, self.lang)} for r in timeline],
             "indicator": self.activities.subject_indicators().get(subject_id),
-            "completed_track": self.activities.track_status(subject_id),
+            "completed_track": track,
             "project_progress": self._project_progress(subject_id),
             "work_minutes_7d": self.subject_minutes(subject_id),     # ActivityWatch, by her app links
             "strengths": strengths(self.repo, self.settings, subject_id, self.lang),
         }
+
+    def overview(self) -> list[dict]:
+        """Every subject in ONE pass: light topic list, days with learning evidence (answers, not
+        material that was read), project progress, work minutes. Display only."""
+        by_subject: dict[str, list] = {sid: [] for sid in self.repo.subjects}
+        subject_of = {}
+        for t in sorted(self.repo.topics.values(), key=lambda t: t.name):
+            if t.subject_id in by_subject:
+                by_subject[t.subject_id].append({"id": t.id, "name": t.name, "state": t.state, "score": t.score})
+                subject_of[t.id] = t.subject_id
+        days: dict[str, set] = {sid: set() for sid in self.repo.subjects}
+        for e in self.repo.evidence.values():
+            sid = subject_of.get(e.topic_id)
+            if sid and e.source == "activity" and e.occurred_at:
+                days[sid].add(e.occurred_at[:10])
+        return [{"id": sid, "topics": by_subject[sid], "learning_days": sorted(days[sid])[-62:],
+                 "project_progress": self._project_progress(sid),
+                 "work_minutes_7d": self.subject_minutes(sid)} for sid in self.repo.subjects]
 
     def topic_history(self, topic_id: str) -> list[dict]:
         return [{"seq": r.seq, "at": r.at, "entity": r.entity, "action": r.action, "mode": r.mode,
