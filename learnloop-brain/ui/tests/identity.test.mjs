@@ -51,3 +51,14 @@ test("every palette has five tones and the star is never a subject shape", () =>
   for (const p of PALETTE) for (const k of ["l1", "l2", "mid", "strong", "ink"]) assert.match(p[k], /^#[0-9A-F]{6}$/i);
   assert.ok(!PALETTE.some((p) => p.shape === "star"));
 });
+
+test("each subject page gets its own look in the site's design colors", async () => {
+  const { subjectLook, SUBJECT_LOOKS } = await import("../js/identity.js");
+  const py = subjectLook("gold", "hexagon"), db = subjectLook("sky", "cylinder");
+  assert.notEqual(py.vars["--hx-a2"], db.vars["--hx-a2"]);
+  assert.notEqual(py.pattern, db.pattern);
+  assert.equal(db.shape, "cylinder");
+  assert.equal(subjectLook("nope", "nope").shape, "circle");             // unknown: safe defaults
+  assert.deepEqual(subjectLook("nope", "x").vars, subjectLook("gold", "x").vars);
+  assert.equal(new Set(Object.values(SUBJECT_LOOKS).map((l) => l.pattern)).size, Object.keys(SUBJECT_LOOKS).length);
+});

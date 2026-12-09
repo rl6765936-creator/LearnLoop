@@ -13,6 +13,7 @@ async function call(method, path, body) {
 
 export const api = {
   subjects: () => call("GET", "/api/subjects"),
+  overview: () => call("GET", "/api/overview"),
   dashboard: (id) => call("GET", `/api/subjects/${encodeURIComponent(id)}/dashboard`),
   history: (topicId) => call("GET", `/api/topics/${encodeURIComponent(topicId)}/history`),
   approvals: () => call("GET", "/api/approvals"),
@@ -41,4 +42,12 @@ export const api = {
   enrichGeneral: (focus) => call("POST", "/api/enrichment/general", focus ? { focus } : {}),
   likeEnrichment: (title) => call("POST", "/api/enrichment/like", { title }),
   answerActivity: (app, answer) => call("POST", "/api/activity/questions", { app, answer }),
+  // side chat + small project from a whole subject (2026-12)
+  chat: (context, messages) => call("POST", "/api/chat", { context, messages }),
+  projectSuggest: (subjectId, messages) => call("POST", `/api/subjects/${encodeURIComponent(subjectId)}/project/suggest`, { messages }),
+  projectCreate: (subjectId, topic) => call("POST", `/api/subjects/${encodeURIComponent(subjectId)}/project`, { topic }),
+  projectLatest: (subjectId) => call("GET", `/api/subjects/${encodeURIComponent(subjectId)}/project`),
+  // year A: one comprehensive quiz (kind "full") or only the weak topics ("weak"); subjects already imported
+  comprehensiveQuiz: (subjectId, kind) => call("POST", `/api/subjects/${encodeURIComponent(subjectId)}/comprehensive-quiz`, { kind }),
+  imported: () => call("GET", "/api/imported"),
 };

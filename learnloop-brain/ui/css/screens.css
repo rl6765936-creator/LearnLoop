@@ -225,3 +225,9 @@ table{table-layout:fixed}
 th:nth-child(1),td:nth-child(1){width:26%} th:nth-child(2),td:nth-child(2){width:22%} th:nth-child(3),td:nth-child(3){width:14%}
 td code{white-space:normal;word-break:break-all}
 td.muted{white-space:normal;line-height:1.5}
+
+/* Calm home: greeting alone on top, the next step lower down */
+.hero.solo{grid-template-columns:minmax(0,1fr)}
+.hero.solo .greet p{max-width:560px}
+.home-next{margin-top:4px}
+.home-next .cont{min-height:0}

@@ -2,7 +2,7 @@
 import { h } from "../dom.js";
 import { bar, colorOf, countStates, emptyState, grad, icon, iconTile, identityOf, mono, ORDER, primaryButton, sectionHead, stateBar,
   stateLegend, statePill, textLink } from "../components.js";
-import { greeting, longDate, percent, STATE_LABELS, TYPE_LABELS } from "../format.js";
+import { greeting, hebrewDate, longDate, percent, shabbatLine, STATE_LABELS, TYPE_LABELS } from "../format.js";
 
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const allTopics = (state) => state.subjects.flatMap((sub) => (sub.topicsCache || []).map((t) => ({ t, sub })));
@@ -12,26 +12,18 @@ function subjectOf(state, topicId) {
   return null;
 }
 
-function summaryLine(state) {
-  const n = state.subjects.length;
-  const topics = state.subjects.reduce((sum, x) => sum + (x.topics || 0), 0);
-  if (!n) return "עוד אין מקצועות. כשחומר הלימוד הראשון יעובד, הם יופיעו כאן לפי התיקיות שלך.";
-  if (state.next) return `הכנו לך צעד אחד קצר להמשך, בלי לחץ. ${plural(n, "מקצוע", "מקצועות")} ו־${plural(topics, "נושא", "נושאים")} במעקב.`;
-  return `${plural(n, "מקצוע", "מקצועות")} ו־${plural(topics, "נושא", "נושאים")} במעקב. אין כרגע משהו דחוף.`;
-}
-
+// Home is calm on purpose: a greeting, the date and how far Shabbat is. Subjects, quizzes and
+// activities live only in their own tabs on the side.
 function greet(state, actions) {
   const waiting = waitingOf(state);
-  const topics = state.subjects.reduce((sum, x) => sum + (x.topics || 0), 0);
+  const heb = hebrewDate();
   return h("div", { class: "greet" },
-    h("div", { class: "date" }, longDate()),
-    h("h1", {}, `${greeting()},`, h("br"), h("em", {}, "ממשיכים מאיפה שעצרת")),
-    h("p", {}, summaryLine(state)),
-    h("div", { class: "plan" },
-      h("div", {}, icon("layers"), plural(state.subjects.length, "מקצוע", "מקצועות")),
-      h("div", {}, icon("book-open"), plural(topics, "נושא", "נושאים")),
-      waiting ? h("div", { role: "button", tabindex: "0", style: { cursor: "pointer" }, onclick: () => actions.go("approvals") }, icon("inbox"), plural(waiting, "החלטה ממתינה", "החלטות ממתינות"))
-        : h("div", {}, icon("circle-check"), "אין החלטות ממתינות")));
+    h("div", { class: "date" }, longDate(), heb ? ` · ${heb}` : ""),
+    h("h1", {}, `${greeting()},`, h("br"), h("em", {}, shabbatLine())),
+    h("p", {}, "כאן רק תמונת המצב שלך. המקצועות, הבחנים והפעילויות מחכים בכרטיסיות בצד."),
+    waiting ? h("div", { class: "plan" },
+      h("div", { role: "button", tabindex: "0", style: { cursor: "pointer" }, onclick: () => actions.go("approvals") },
+        icon("inbox"), plural(waiting, "החלטה ממתינה", "החלטות ממתינות"))) : null);
 }
 
 // <div class="cont glass"> – "continue learning", the one tinted card of the screen
@@ -94,52 +86,14 @@ export function subjectCard(sub, state, actions) {
     h("div", { class: "focus" }, focus ? [icon(focus[0]), focus[1], " ", h("b", {}, focus[2])] : "אין עדיין נושא בפוקוס"));
 }
 
-const QUIZ_LOOK = { reinforce: ["target", "pink"], learning: ["braces", "butter"], new: ["sparkles", "sky"], understood: ["rotate-ccw", "teal"] };
-function quizPanel(state, actions) {
-  const rank = { reinforce: 0, learning: 1, new: 2, understood: 3 };
-  const list = allTopics(state).sort((a, b) => rank[a.t.state] - rank[b.t.state] || (a.t.score ?? 1) - (b.t.score ?? 1)).slice(0, 3);
-  return h("div", { class: "panel glass" },
-    sectionHead("בחנים קצרים", textLink("לכל הבחנים", () => actions.go("activities")), "h3", "מותאמים אליך"),
-    list.length ? list.map(({ t, sub }, i) => {
-      const [ic, color] = QUIZ_LOOK[t.state] || QUIZ_LOOK.new;
-      const review = t.state === "understood";
-      return h("div", { class: "qi", style: i === list.length - 1 ? { "margin-bottom": "0" } : null }, iconTile(ic, color),
-        h("div", { class: "tx" }, h("b", {}, review ? "חזרה מרווחת: " : "", h("bdi", {}, t.name), review ? null : [" ", statePill(t.state)]),
-          h("span", {}, sub.name, ` · ${plural(t.evidence, "ראיה", "ראיות")}`, t.score !== null && t.score !== undefined ? ` · ${percent(t.score)}` : "")),
-        h("button", { class: `go${review ? " alt" : ""}`, type: "button",
-          onclick: () => actions.startActivity(t.id, "quiz", t.state === "reinforce" ? "reinforce" : "learn") }, review ? "חזרה" : "התחלה"));
-    }) : emptyState("עוד אין בחנים", "בוחן קצר מופיע כאן אחרי שיש נושא ראשון.", null, "list-checks", "butter"));
-}
-
-function activitiesPanel(state, actions) {
-  const topics = allTopics(state);
-  const game = topics.find(({ t }) => t.state === "understood" || t.state === "reinforce");
-  const summary = topics.find(({ t }) => t.state === "learning" || t.state === "new");
-  const project = topics.find(({ t }) => t.state === "learning" || t.state === "reinforce");
-  const items = [
-    project && { ...project, type: "project", purpose: "mini_project", ic: "bot", color: "#C2577A", label: "מיני־פרויקט", text: "קוד עם הסבר לכל חלק ו־3 שאלות הבנה" },
-    summary && { ...summary, type: "summary", purpose: "learn", ic: "server", color: "#B07A14", label: TYPE_LABELS.summary || "סיכום", text: "סיכום קצר ושאלת הבנה אחת בסופו" },
-    !summary && game && { ...game, type: "game", purpose: "reinforce", ic: "puzzle", color: "#3E9C93", label: TYPE_LABELS.game || "משחק", text: "התאמת מושגים לחיזוק, בלי טיימר" },
-  ].filter(Boolean).slice(0, 2);
-  return h("div", { class: "panel glass" },
-    sectionHead("פעילויות למידה", textLink("הכל", () => actions.go("activities")), "h3"),
-    items.length ? h("div", { class: "act" }, items.map((x) => h("div", { class: "ai", role: "button", tabindex: "0", style: { cursor: "pointer" },
-      onclick: () => actions.startActivity(x.t.id, x.type, x.purpose) },
-      h("div", { class: "k", style: { color: x.color } }, icon(x.ic), x.label, " · ", x.sub.name),
-      h("b", {}, h("bdi", {}, x.t.name)),
-      h("span", {}, x.text))))
-      : emptyState("עוד אין פעילויות", "פעילויות מופיעות כאן כשיש נושאים בלמידה.", null, "sparkles", "peach"));
-}
-
 // This week's learning evidence per day (Sunday to Friday), from the subjects' own timelines. Display only.
 const DAY_LETTERS = ["א׳", "ב׳", "ג׳", "ד׳", "ה׳", "ו׳"];
 export function weekBars(state) {
   const now = new Date();
   const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - now.getDay());
   const counts = [0, 0, 0, 0, 0, 0];
-  for (const s of state.subjects) for (const r of s.timelineCache || []) {
-    if (r.what !== "evidence created" || r.why === "ראיה מחומר הלימוד") continue;
-    const i = Math.floor((new Date(String(r.at).slice(0, 10) + "T12:00:00") - start) / 86400000);
+  for (const s of state.subjects) for (const d of s.learningDays || []) {
+    const i = Math.floor((new Date(d + "T12:00:00") - start) / 86400000);
     if (i >= 0 && i < 6) counts[i] += 1;
   }
   const max = Math.max(1, ...counts);
@@ -225,12 +179,8 @@ export function homeView(state, actions, extra = {}) {
   const days = extra.learningDays || 0;
   return h("div", { class: "grid" },
     h("div", { class: "col" },
-      h("div", { class: "hero" }, greet(state, actions), continueCard(state, actions)),
-      sectionHead("המקצועות שלי", textLink("לכל המקצועות", () => actions.go("subjects")), "h3",
-        state.subjects.length ? `${state.subjects.length} פעילים` : null),
-      state.subjects.length
-        ? h("div", { class: "subs" }, state.subjects.slice(0, 4).map((sub) => subjectCard(sub, state, actions)))
-        : h("div", { class: "glass card" }, emptyState("עוד אין מקצועות", "מקצוע חדש מופיע כאן לפי התיקיות שלך.", null, "layers", "pink")),
-      h("div", { class: "qa" }, quizPanel(state, actions), activitiesPanel(state, actions))),
-    h("div", { class: "col" }, snapshot(state, actions, days), achievements(state, actions, days)));
+      h("div", { class: "hero solo" }, greet(state, actions)),
+      snapshot(state, actions, days),
+      h("div", { class: "home-next" }, continueCard(state, actions))),
+    h("div", { class: "col" }, achievements(state, actions, days)));
 }

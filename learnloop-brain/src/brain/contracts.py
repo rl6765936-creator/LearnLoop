@@ -20,6 +20,7 @@ DECISION = "approval"
 ACTIVITY = "activity"
 GRADING = "grading"
 ENRICHMENT = "enrichment"
+CHAT = "chat_reply"
 
 
 class ContractError(ValueError):

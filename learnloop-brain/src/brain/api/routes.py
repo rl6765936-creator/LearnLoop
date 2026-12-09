@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import re
 
+from brain.domain import study
 from brain.activities import ActivityError
 from brain.contracts import ContractError
 from brain.i18n import t
@@ -30,6 +31,9 @@ def handle(app, method: str, path: str, body: dict | None = None) -> tuple[int, 
         match = rx.match(path)
         if match and m == method:
             try:
+                if method == "GET":           # read-only: index evidence once per request
+                    with study.read_scope():
+                        return 200, fn(app, body or {}, **match.groupdict())
                 return 200, fn(app, body or {}, **match.groupdict())
             except (ActivityError, ContractError, ValueError) as e:
                 return 400, {"error": str(e)[:200]}
@@ -46,6 +50,12 @@ def handle(app, method: str, path: str, body: dict | None = None) -> tuple[int, 
 @route("GET", "/api/subjects")
 def subjects(app, body):
     return {"subjects": app.subject_spaces()}
+
+
+@route("GET", "/api/overview")
+def overview(app, body):
+    """Light summary of ALL subjects in one call (the UI used to load every full dashboard)."""
+    return {"subjects": app.overview()}
 
 
 @route("GET", r"/api/subjects/(?P<sid>[\w-]+)/dashboard")
@@ -150,6 +160,10 @@ def start_track(app, body, sid):
 
 @route("POST", "/api/cycle")
 def cycle(app, body):
+    scheduler = getattr(app, "scheduler", None)
+    if scheduler is not None:        # the running program: first files now, the rest in the background
+        from brain.api.server import DRAIN_BATCH
+        return scheduler.start("user_request", DRAIN_BATCH)
     result = app.run_cycle()
     app.commit()
     return result
@@ -271,3 +285,56 @@ def add_topic(app, body):
     out = uploads.add_topic(app, body)
     app.commit()
     return out
+
+
+# ---------------------------------------------------------------- side chat + subject project (2026-12)
+@route("POST", "/api/chat")
+def chat_reply(app, body):
+    """Short side chat grounded in her own data. Not saved. May rewrite a running quiz's open
+    questions (action activity_updated) – never mastery."""
+    from brain import chat
+    out = chat.reply(app, body.get("context") or {}, body.get("messages"))
+    if out.get("action", {}).get("type") in ("activity_updated", "topic_added"):
+        app.commit()
+    return out
+
+
+@route("POST", r"/api/subjects/(?P<sid>[\w-]+)/project/suggest")
+def project_suggest(app, body, sid):
+    from brain import project
+    return project.suggest(app, sid, body.get("messages"))
+
+
+@route("POST", r"/api/subjects/(?P<sid>[\w-]+)/project")
+def project_create(app, body, sid):
+    from brain import project
+    view = project.create(app, sid, body.get("topic"))
+    app.commit()
+    return view
+
+
+@route("GET", r"/api/subjects/(?P<sid>[\w-]+)/project")
+def project_latest(app, body, sid):
+    from brain import project
+    return {"project": project.latest(app, sid)}
+
+
+# ---------------------------------------------------------------- fully imported + year-A quiz (year_a.py)
+@route("POST", r"/api/subjects/(?P<sid>[\w-]+)/comprehensive-quiz")
+def comprehensive_quiz(app, body, sid):
+    """kind full: one quiz over all topics (locked until the subject is fully imported);
+    kind weak: only the topics where she was weak. She can always ask for another one."""
+    view = app.start_comprehensive(sid, body.get("kind") or "full")
+    app.commit()
+    return view
+
+
+@route("GET", r"/api/subjects/(?P<sid>[\w-]+)/import-status")
+def subject_import_status(app, body, sid):
+    return app.import_status(sid)
+
+
+@route("GET", "/api/imported")
+def imported(app, body):
+    """Subjects that came from the Collector, with 'everything imported' status (names, counts, dates)."""
+    return {"subjects": app.imported_subjects()}

@@ -157,6 +157,8 @@ M = {
     "h.permission": ("שינית את הרשאת ההעברה", "user changed transfer permission"),
     "h.activity_created": ("נוצר {type_key}", "{type_key} created"),
     "h.activity_finished": ("הפעילות הסתיימה", "activity finished"),
+    "h.activity_regenerated": ("השאלות נכתבו מחדש לבקשתך", "questions rewritten at her request"),
+    "h.project_created": ("נוצר פרויקט קטן מכל החומר של המקצוע", "small project from the whole subject created"),
     "h.activity_skipped": ("דילגת – בלי השפעה על ההתקדמות", "skipped by the user – no effect on progress"),
     "h.activity_expired": ("לא הושלם במשך {days} ימים – בלי עונש", "unfinished for more than {days} days – no penalty"),
 }

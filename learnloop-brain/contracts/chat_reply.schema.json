@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "learnloop/chat_reply/1",
+  "title": "Chat reply v1 – what the MODEL may propose as a short side-chat answer",
+  "description": "A short answer grounded in her own material. The model has no field that can change mastery, approvals or permissions; intent is only a suggestion the code may act on.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["reply"],
+  "properties": {
+    "reply": {"type": "string", "minLength": 1, "maxLength": 1500},
+    "intent": {"enum": ["none", "explain", "example", "start_quiz", "replace_items", "clarify_items"]},
+    "suggestions": {
+      "type": "array",
+      "maxItems": 3,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["title", "idea"],
+        "properties": {
+          "title": {"type": "string", "minLength": 1, "maxLength": 80},
+          "idea": {"type": "string", "minLength": 1, "maxLength": 300}
+        }
+      }
+    }
+  }
+}

@@ -191,6 +191,31 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 1500
+          },
+          "line_notes": {
+            "type": "array",
+            "maxItems": 40,
+            "description": "subject project (2026-12): a short note for every line (or small block) of this part",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "code",
+                "note"
+              ],
+              "properties": {
+                "code": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 400
+                },
+                "note": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 400
+                }
+              }
+            }
           }
         }
       }

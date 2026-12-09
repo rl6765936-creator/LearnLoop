@@ -71,6 +71,10 @@ class LocalBrainTransport:
         return self._post("/api/ingest/uploads/done",
                           json.dumps({"id": upload_id, "status": status, "message": message}).encode("utf-8"))
 
+    def send_manifest(self, manifest: dict) -> dict:
+        """Which files of the folder are eligible now (rel_path + sha256, no content)."""
+        return self._post("/api/ingest/manifest", json.dumps(manifest, ensure_ascii=False).encode("utf-8"))
+
     def revoke(self, source_id: str) -> dict:
         return self._post("/api/ingest/revoke", json.dumps({"source_id": source_id}).encode())
 

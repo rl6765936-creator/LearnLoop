@@ -139,9 +139,26 @@ class TransferClient:
         if self.transport.sends_data:
             state["acked"] = sorted(acked)
             _save_state(self.state_path, state)
+        if not report["blocked"] and hasattr(self.transport, "send_manifest"):
+            report["manifest_files"] = self._send_manifest(src, grant, current)
         if hasattr(self.transport, "would_send"):
             report["would_send"] = self.transport.would_send
         return report
+
+
+    def _send_manifest(self, src: str, grant: str | None, current: dict) -> int | None:
+        """"Fully imported" check (brain: import_status). Names + fingerprints only, NO content:
+        exactly the files this client would send (outbox entries that pass transfer_gate).
+        Files the Collector skips (unsupported, too big, unreadable, held for review, excluded)
+        never reach the outbox, so they never block completeness. None = not delivered."""
+        config = load_config(self.config_path).config
+        files = [{"rel_path": rel, "sha256": e.get("sha256")} for rel, e in sorted(current.items())
+                 if isinstance(rel, str) and e.get("sha256") and outbox.transfer_gate(e, config)[0]]
+        try:
+            self.transport.send_manifest({"source_id": src, "grant_id": grant, "files": files})
+        except (TransportUnavailable, PermissionError, ValueError, OSError):
+            return None
+        return len(files)
 
 
 _STATUS_RANK = {"active": 0, "unknown": 1, "not_studied": 1, "completed": 2}

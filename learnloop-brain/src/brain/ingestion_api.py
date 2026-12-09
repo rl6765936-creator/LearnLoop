@@ -48,8 +48,13 @@ class IngestionService:
         self.inbox.append(envelope)
         return {"accepted": True, "duplicate": False, "idempotency_key": key}
 
-    def take(self) -> list[dict]:
-        batch, self.inbox = self.inbox, []
+    def take(self, limit: int | None = None) -> list[dict]:
+        """limit: take only the first files, so a long queue is processed in small steps and the
+        website stays responsive between them (the rest waits in order)."""
+        if limit is None:
+            batch, self.inbox = self.inbox, []
+        else:
+            batch, self.inbox = self.inbox[:limit], self.inbox[limit:]
         return batch
 
     def put_back(self, envelopes: list[dict]) -> None:

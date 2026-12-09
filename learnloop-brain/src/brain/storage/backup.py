@@ -39,7 +39,7 @@ def _rows(store, table: str, cols: list) -> list[dict]:
 
 
 ENCRYPTED_META = ("activity", "app_links", "subject_folders", "enrichment", "upload_routes", "upload_queue",
-                  "upload_results")
+                  "upload_results", "import_manifests")
 
 
 def create_backup(store, backup_cipher, path: Path, include_chunk_text: bool = False) -> dict:
