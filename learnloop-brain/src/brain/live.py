@@ -97,7 +97,26 @@ def build_live_app(cfg, directory: Path = LOCAL_DATA, protector=None, recovery_c
     app.mode = "live"
     app.settings.policy.folder_subjects = True        # decision 2026-11-27: subject = folder
     _regroup_once(app, key, Path(directory))
+    _remove_own_files_once(app, key, Path(directory))
     return app, new_code
+
+
+def _remove_own_files_once(app, key: bytes, directory: Path) -> None:
+    """9.12.2026: LearnLoop's own program files were learned as study material after the
+    LearnLoop folder moved into the study folder. Removed once, after an encrypted backup."""
+    from brain.own_files import FLAG, remove_learned
+    if app.flags.get(FLAG):
+        return
+    if app.repo.content:
+        from brain.storage.backup import create_backup
+        from brain.storage.crypto import AesGcmCipher
+        target = directory / "_backup" / "before-own-files-cleanup.backup"
+        target.parent.mkdir(parents=True, exist_ok=True)
+        if not target.exists():
+            create_backup(app.store, AesGcmCipher(key), target, True)
+    report = remove_learned(app)
+    app.commit()
+    print("ניקוי קבצי התוכנה של LearnLoop:", report)
 
 
 def _regroup_once(app, key: bytes, directory: Path) -> None:
