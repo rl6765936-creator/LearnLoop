@@ -3,6 +3,7 @@ import { h } from "../dom.js";
 import { bar, colorOf, countStates, emptyState, grad, icon, iconTile, identityOf, mono, ORDER, primaryButton, sectionHead, stateBar,
   stateLegend, statePill, textLink } from "../components.js";
 import { chatPanel } from "../chat.js";
+import { todayCard } from "./today_weekly.js";
 import { greeting, hebrewDate, longDate, percent, shabbatLine, STATE_LABELS, TYPE_LABELS } from "../format.js";
 
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
@@ -189,7 +190,7 @@ export function homeView(state, actions, extra = {}) {
   const days = extra.learningDays || 0;
   return h("div", { class: "grid" },
     h("div", { class: "col" },
-      h("div", { class: "hero solo" }, greet(state, actions)),
+      h("div", { class: "hero solo today-host" }, greet(state, actions), todayCard(state, actions)),
       snapshot(state, actions, days),
       h("div", { class: "home-next" }, continueCard(state, actions))),
     h("div", { class: "col" }, achievements(state, actions, days), helpBot(actions)));

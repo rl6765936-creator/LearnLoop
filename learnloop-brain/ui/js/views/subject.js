@@ -7,6 +7,9 @@ import { emptyState, icon, identityOf, mono, primaryButton, skeleton } from "../
 import { SHAPES, subjectLook } from "../identity.js";
 import { topicEvents } from "../effects.js";
 import { percent, TYPE_LABELS } from "../format.js";
+import { journeyMap } from "../journey.js";
+import { thinkButtons } from "../think.js";
+import { quickPractice } from "./drill.js";
 
 // Display statuses (5): 'learning' splits by score into "not understood" and "learning"
 const STATUS = {
@@ -115,14 +118,15 @@ function chatButton(actions, topicId, label = "צ'אט על הנושא") {
 }
 
 // "משחק" on a topic: a click turns it into the two card games to choose from
-function gameButton(actions, topicId) {
+function gameButton(actions, topicId, name) {
   if (typeof actions.startGame !== "function") return null;
   const btn = h("button", { class: "sp-quiz", type: "button", title: "משחק מהנושא" }, icon("puzzle", 14), "משחק");
   btn.onclick = (e) => {
     e.stopPropagation();
     btn.replaceWith(h("span", { class: "sp-gamepick" },
       h("button", { class: "sp-quiz", type: "button", onclick: () => actions.startGame(topicId, "memory") }, "זיכרון"),
-      h("button", { class: "sp-quiz", type: "button", onclick: () => actions.startGame(topicId, "dobble") }, "דאבל")));
+      h("button", { class: "sp-quiz", type: "button", onclick: () => actions.startGame(topicId, "dobble") }, "דאבל"),
+      thinkButtons(actions, { topic_id: topicId, name })));
   };
   return btn;
 }
@@ -140,7 +144,9 @@ function gamesCard(d, actions) {
     sel,
     h("div", { class: "sp-btns" },
       h("button", { class: "sp-act primary", type: "button", onclick: () => actions.startGame(sel.value, "memory") }, icon("sparkles", 17), "משחק זיכרון"),
-      h("button", { class: "sp-act", type: "button", onclick: () => actions.startGame(sel.value, "dobble") }, icon("puzzle", 17), "דאבל")));
+      h("button", { class: "sp-act", type: "button", onclick: () => actions.startGame(sel.value, "dobble") }, icon("puzzle", 17), "דאבל")),
+    h("div", { class: "sp-btns tk-think-row" },
+      thinkButtons(actions, () => ({ topic_id: sel.value, name: sel.selectedOptions[0]?.textContent || "" }), "sp-act")));
 }
 
 function topicChip(d, t, st, actions, events) {
@@ -148,7 +154,7 @@ function topicChip(d, t, st, actions, events) {
     ? h("button", { class: "sp-quiz", type: "button", title: "בוחן קצר על הנושא",
       onclick: () => actions.startActivity(t.id, "quiz", st === "reinforce" ? "reinforce" : "learn") }, "בוחן") : null;
   return h("li", { class: `sp-chip st-${st}`, id: `topic-${t.id}`, "data-glow": events.completed.has(t.id) ? "" : null },
-    h("bdi", { class: "nm" }, t.name), quiz, gameButton(actions, t.id), chatButton(actions, t.id));
+    h("bdi", { class: "nm" }, t.name), quiz, gameButton(actions, t.id, t.name), chatButton(actions, t.id));
 }
 
 // Inside an open chapter: one short row per status, the label once (not on every topic)
@@ -312,7 +318,9 @@ export function subjectView(state, actions) {
   return h("div", { class: `sp look-${id.color}`, style: look.vars },
     hero(d, id, look, counts, list.length),
     nextCard(state, d, actions),
+    journeyMap(state, d, actions),
     h("div", { class: "sp-row" }, projectsCard(d, actions), quizCard(d, actions), gamesCard(d, actions)),
+    quickPractice(d.subject_id, actions),
     h("div", { class: "sp-folds" },
       fold(d, "sec:topics", "נושאים", d.topics.length ? `${d.topics.length} נושאים${list.length > 1 ? ` · ${list.length} פרקים` : ""}` : "",
         () => topicsSection(d, actions, events, list)),

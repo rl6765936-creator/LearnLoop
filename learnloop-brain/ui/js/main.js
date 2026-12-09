@@ -18,7 +18,10 @@ import { settingsView } from "./views/settings.js";
 import { subjectView } from "./views/subject.js";
 import { systemView } from "./views/system.js";
 import { chatPanel } from "./chat.js";
+import { thinkActions } from "./think.js";
 import { projectView } from "./views/project.js";
+import { drillView } from "./views/drill.js";
+import { celebrateNewBadges } from "./views/badges.js";
 
 const store = createStore(initialState);
 const $ = (id) => document.getElementById(id);
@@ -69,6 +72,11 @@ const actions = {
     if (view === "enrichment") store.set({ enrichment: await api.enrichment() });
     if (view === "add") store.set({ uploads: await api.uploads() });
     if (view === "changes") store.set({ imported: (await api.imported()).subjects });
+    if (view === "achievements") {                    // badges (2026-12-09): the collection + a celebration once
+      const badgeData = await api.badges().catch(() => null);
+      store.set({ badgeData });
+      if (badgeData) celebrateNewBadges(api, badgeData);
+    }
     await refresh();
   }),
   openSubjects: () => guarded(async () => {           // "המקצועות שלי": the last opened subject, or the first one
@@ -127,6 +135,7 @@ const actions = {
     const { id, type, title } = store.get().activity;
     store.set({ result: await api.finish(id), activity: null, finished: { type, title } });
     await refresh();
+    celebrateNewBadges(api);                          // a new badge from this activity: a small celebration
   }),
   skip: () => guarded(async () => {
     await api.skip(store.get().activity.id);
@@ -196,6 +205,12 @@ const actions = {
   showHistory: (topicId, name) => guarded(async () => {
     store.set({ history: { name, items: (await api.history(topicId)).history } });
   }),
+  // quick practice (2026-12-09): the drill screen keeps its own state; these only talk to the brain
+  openDrill: (subjectId, mode) => store.set((s) => ({ view: "drill", drillSubject: subjectId, drillMode: mode,
+    drillNonce: (s.drillNonce || 0) + 1, result: null })),
+  drillConcepts: (subjectId) => api.subjectConcepts(subjectId),
+  drillBuild: (subjectId) => api.buildConcepts(subjectId),
+  drillRace: (subjectId, score) => api.raceDone(subjectId, score),
 };
 
 // ---- side chat + small project from a whole subject (2026-12). The drawer lives outside #view,
@@ -261,6 +276,7 @@ Object.assign(actions, {
   }),
 });
 store.subscribe((state) => { if (chatEl && state.view !== chatView) closeChat(); });
+Object.assign(actions, thinkActions(api));          // "הסבירי לי" / "מצאי את הבאג" (think.js, 2026-12-09)
 
 // Days this month with learning evidence (answers, explanations…), from the subjects' own timelines.
 // Display only. Study material that was merely read does not count, and there is no streak.
@@ -274,7 +290,7 @@ function renderSidebar(state) {
   const waiting = state.approvals.length + (state.classifications || []).length;
   $("approval-count").textContent = waiting ? String(waiting) : "";
   $("approval-count").hidden = !waiting;
-  const navView = { activity: "activities", subject: "subjects", enrichment: "activities", add: "subjects", help: "settings", project: "projects" }[state.view] || state.view;
+  const navView = { activity: "activities", subject: "subjects", enrichment: "activities", add: "subjects", help: "settings", project: "projects", drill: "subjects" }[state.view] || state.view;
   for (const b of document.querySelectorAll(".nav a")) {
     const on = b.dataset.view === navView;
     b.classList.toggle("on", on);
@@ -312,11 +328,11 @@ function render(state) {
   const view = { home: homeView, approvals: approvalsView, subject: subjectView, activity: activityView, settings: settingsView,
     system: systemView, enrichment: enrichmentView, help: helpView, changes: changesView, add: addView,
     activities: activitiesView, subjects: subjectsView, projects: projectsView, progress: progressView,
-    achievements: achievementsView, project: projectView }[state.view] || homeView;
+    achievements: achievementsView, project: projectView, drill: drillView }[state.view] || homeView;
   const main = $("view");
   const screen = `${state.view}:${state.view === "subject" ? state.subjectId : ""}:${state.result ? "result" : ""}`;
   const sid = state.view === "subject" ? state.subjectId : state.view === "activity" ? state.activitySubject
-    : state.view === "project" ? state.projectSubject : null;
+    : state.view === "project" ? state.projectSubject : state.view === "drill" ? state.drillSubject : null;
   const subject = sid && state.subjects.find((s) => s.id === sid);
   const vars = sid ? subjectVars(identityOf(sid, subject && subject.name)) : {};
   for (const k of ["--s-from", "--s-to", "--s-ink", "--s-tint", "--s-glow"]) main.style.removeProperty(k);

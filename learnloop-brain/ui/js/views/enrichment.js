@@ -56,6 +56,9 @@ function card(i, n, state, actions, subjectName) {
       typeof actions.openChat === "function"
         ? h("button", { class: "en-chat", type: "button", onclick: () => actions.openChat({ kind: "concept", title: i.title }) }, icon("message-circle", 17), "שאלות? לצ'אט")
         : null,
+      typeof actions.openExplain === "function"         // think.js: explain it back, feedback only
+        ? h("button", { class: "en-chat", type: "button", onclick: () => actions.openExplain({ concept: i.title, name: i.title }) }, icon("pencil", 17), "הסבירי לי")
+        : null,
       h("button", { class: "en-done", type: "button", onclick: () => actions.learnedEnrichment(i.title) }, icon("circle-check", 17), "הועשרתי"),
       h("button", { class: `en-heart${liked ? " on" : ""}`, type: "button", "aria-pressed": String(liked),
         title: liked ? "אהבתי" : "אהבתי – להביא עוד כאלה", onclick: () => actions.likeEnrichment(i.title) }, liked ? "♥" : "♡", " עוד כאלה")));

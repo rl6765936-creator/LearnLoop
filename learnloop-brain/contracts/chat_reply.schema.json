@@ -9,6 +9,14 @@
   "properties": {
     "reply": {"type": "string", "minLength": 1, "maxLength": 1500},
     "intent": {"enum": ["none", "explain", "example", "start_quiz", "replace_items", "clarify_items"]},
+    "level": {"enum": ["solid", "almost", "revisit"]},
+    "right": {"type": "string", "maxLength": 400},
+    "missing": {"type": "string", "maxLength": 400},
+    "tip": {"type": "string", "maxLength": 300},
+    "code_language": {"type": "string", "maxLength": 30},
+    "code": {"type": "array", "maxItems": 15, "items": {"type": "string", "maxLength": 160}},
+    "bug_line": {"type": "integer", "minimum": 0, "maximum": 14},
+    "fixed_line": {"type": "string", "maxLength": 160},
     "suggestions": {
       "type": "array",
       "maxItems": 3,

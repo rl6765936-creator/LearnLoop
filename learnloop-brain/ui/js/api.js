@@ -44,6 +44,8 @@ export const api = {
   likeEnrichment: (title) => call("POST", "/api/enrichment/like", { title }),
   exploreConcept: (concept) => call("POST", "/api/enrichment/concept", { concept }),
   learnedEnrichment: (title) => call("POST", "/api/enrichment/learned", { title }),
+  conceptToday: () => call("GET", "/api/enrichment/today"),       // "מושג היום" (home)
+  weekly: () => call("GET", "/api/weekly"),                        // short weekly summary (progress page)
   answerActivity: (app, answer) => call("POST", "/api/activity/questions", { app, answer }),
   // side chat + small project from a whole subject (2026-12)
   chat: (context, messages) => call("POST", "/api/chat", { context, messages }),
@@ -53,4 +55,14 @@ export const api = {
   // year A: one comprehensive quiz (kind "full") or only the weak topics ("weak"); subjects already imported
   comprehensiveQuiz: (subjectId, kind) => call("POST", `/api/subjects/${encodeURIComponent(subjectId)}/comprehensive-quiz`, { kind }),
   imported: () => call("GET", "/api/imported"),
+  // quick practice (2026-12-09): a subject's concepts, a glossary on request, her best in the race
+  subjectConcepts: (subjectId) => call("GET", `/api/subjects/${encodeURIComponent(subjectId)}/concepts`),
+  buildConcepts: (subjectId) => call("POST", `/api/subjects/${encodeURIComponent(subjectId)}/concepts`),
+  raceDone: (subjectId, score) => call("POST", `/api/subjects/${encodeURIComponent(subjectId)}/race`, { score }),
+  // badges (2026-12-09): honest, from her own data; "seen" is remembered additively
+  badges: () => call("GET", "/api/badges"),
+  badgesSeen: (ids) => call("POST", "/api/badges/seen", ids ? { ids } : {}),
+  // think games (2026-12-09): feedback on her own explanation, and a short snippet with one bug. Not saved.
+  explain: (body) => call("POST", "/api/explain", body),
+  findBug: (body) => call("POST", "/api/findbug", body),
 };
