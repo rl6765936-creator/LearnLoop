@@ -95,7 +95,33 @@ def build_live_app(cfg, directory: Path = LOCAL_DATA, protector=None, recovery_c
     kwargs = {"clock": clock} if clock else {}
     app = LearnLoopApp(live_model(cfg), engine="plain", store=store, **kwargs)
     app.mode = "live"
+    app.settings.policy.folder_subjects = True        # decision 2026-11-27: subject = folder
+    _regroup_once(app, key, Path(directory))
     return app, new_code
+
+
+def _regroup_once(app, key: bytes, directory: Path) -> None:
+    """Decision 2026-11-27: move what was already learned into the folder subjects – once,
+    after an encrypted backup of the state before the change."""
+    from brain.regroup import FLAG, FLAG_LEFTOVERS, cleanup_leftovers, regroup
+    if app.flags.get(FLAG) and app.flags.get(FLAG_LEFTOVERS):
+        return
+    if app.repo.subjects or app.supervisor.center._requests:
+        from brain.storage.backup import create_backup
+        from brain.storage.crypto import AesGcmCipher
+        target = directory / "_backup" / "before-folder-subjects.backup"
+        target.parent.mkdir(parents=True, exist_ok=True)
+        if app.flags.get(FLAG):
+            target = target.with_name("before-leftover-cleanup.backup")
+        if not target.exists():
+            create_backup(app.store, AesGcmCipher(key), target, True)
+    report = regroup(app)
+    if not report.get("already_done"):
+        report = dict(report, **cleanup_leftovers(app))
+    else:
+        report = cleanup_leftovers(app)
+    app.commit()
+    print("סידור לפי תיקיות:", report)
 
 
 # --------------------------------------------------------------------------- backup / restore

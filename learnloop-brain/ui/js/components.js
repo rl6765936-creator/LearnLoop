@@ -20,8 +20,8 @@ export const SUBJECT_COLORS = {
 };
 const ROTATION = ["gold", "pink", "sky", "teal", "peach", "butter"];
 // Subjects named in the design (identity.js slots): Python, C#, AI, ... SQL
-const BY_SLOT = { 0: "gold", 1: "pink", 2: "teal", 5: "sky" };
-const MONO_BY_SLOT = { 0: "Py", 1: "C#", 2: "AI", 5: "SQL" };
+const BY_SLOT = { 0: "gold", 1: "pink", 2: "teal", 4: "sky" };
+const MONO_BY_SLOT = { 0: "Py", 1: "C#", 2: "AI", 4: "SQL" };
 
 // Monogram: 2–3 Latin letters (or the first Hebrew letters) of the subject name
 export function monogram(name, slot) {

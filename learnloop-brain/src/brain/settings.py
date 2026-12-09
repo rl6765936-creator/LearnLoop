@@ -26,6 +26,9 @@ class PolicySettings:
                                     "each part told what earlier parts contained")
     autonomous_prerequisites: bool = _s(True, "ASSUMPTION – to confirm",
                                         "prerequisite edges proposed from material added without asking")
+    folder_subjects: bool = _s(False, "APPROVED 2026-11-27 (live mode turns it on)",
+                               "subject = the user's folder <year>/<subject>; the user is asked only "
+                               "about a file without a subject folder")
 
 
 @dataclass

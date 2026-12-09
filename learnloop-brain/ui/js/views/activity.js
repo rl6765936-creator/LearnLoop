@@ -29,6 +29,16 @@ function codeBlock(code) {
   return h("pre", { class: "code" }, out);
 }
 
+// Mini project: one clear explanation per part of the code, opened with a button.
+function codeExplained(parts) {
+  return h("details", { class: "code-explained" },
+    h("summary", {}, icon("book-open", 16), "הסבר ברור על כל חלק בקוד"),
+    h("div", { class: "inner" }, parts.map((p, i) => h("section", { class: "code-part" },
+      h("h4", {}, `${i + 1}. `, h("bdi", {}, p.title)),
+      codeBlock(p.code),
+      h("p", {}, p.explanation)))));
+}
+
 function subjectOfState(state) {
   const sub = state.subjects.find((x) => x.id === state.activitySubject);
   return sub ? { sub, id: identityOf(sub.id, sub.name) } : null;
@@ -70,7 +80,8 @@ function questionCard(state, actions, a, current, index) {
   return h("div", { class: "qcard glass" },
     h("div", { class: "qn" }, `שאלה ${index + 1}`, h("span", { class: "pill sky" }, KIND[current.kind] || "שאלה")),
     h("h2", {}, h("bdi", {}, current.prompt)),
-    a.code ? [h("p", { class: "ai-note" }, icon("bot", 15), "הקוד נוצר על ידי AI ולא נחשב כקוד שכתבת"), codeBlock(a.code)] : null,
+    a.code ? [h("p", { class: "ai-note" }, icon("bot", 15), "הקוד נוצר על ידי AI ולא נחשב כקוד שכתבת"), codeBlock(a.code),
+      a.code_parts ? codeExplained(a.code_parts) : null] : null,
     input.el,
     h("div", { class: "qfoot" },
       current.has_hint ? h("button", { class: "tbtn", type: "button", onclick: () => actions.hint(current.id),

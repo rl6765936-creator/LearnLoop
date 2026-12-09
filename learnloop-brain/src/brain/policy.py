@@ -40,7 +40,14 @@ def approvals_needed(plan: dict, idempotency_key: str, settings=None) -> list[di
                          "options": ["approve", "reject", "correct"]})
 
     subject = plan["subject"]
-    if subject["existing_id"] is None:
+    if settings is not None and getattr(settings.policy, "folder_subjects", False):
+        # Decision 2026-11-27: the ONLY question is the subject of a file without a subject folder.
+        if not (subject.get("folder") or subject.get("chosen")):
+            add("new_subject", msg("req.choose_subject", name=subject["name"]), [subject["name"]])
+        return requests
+    if subject.get("chosen"):
+        pass                                     # she chose the subject when uploading
+    elif subject["existing_id"] is None:
         add("new_subject", msg("req.new_subject", name=subject["name"]), [subject["name"]])
     elif subject["confidence"] < low:
         add("low_confidence", msg("req.low_subject", name=subject["name"]),

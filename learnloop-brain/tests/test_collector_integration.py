@@ -245,3 +245,51 @@ class TestSourcesOverLocalLink(unittest.TestCase):
         self.assertEqual(act["sent"], 2)
         self.assertEqual(app.activity_days["2026-11-23"], [{"app": "pycharm64.exe", "category": None, "minutes": 10}])
         self.assertNotIn("secret", json.dumps(app.activity_days))
+
+
+class TestWebUploadOverLocalLink(unittest.TestCase):
+    """Decision 2026-11-27: website upload -> brain holds it -> Collector reads + filters -> brain,
+    over the real local HTTP link, with the subject chosen on the website and no question."""
+
+    @classmethod
+    def setUpClass(cls):
+        sys.path.insert(0, str(COLLECTOR / "src"))
+
+    def test_upload_round_trip(self):
+        import base64
+        import http.client
+        import json as _json
+        import threading
+        from http.server import ThreadingHTTPServer
+        from brain.api.server import make_handler
+        from brain.app import LearnLoopApp
+        from brain.model_gateway import FakeModel
+        from collector.sources.web_uploads import collect
+        from collector.transfer.brain_link import LocalBrainTransport
+        from helpers import analysis
+        app = LearnLoopApp(FakeModel(lambda c, k: analysis(subject="משהו")), engine="plain")
+        app.settings.policy.folder_subjects = True
+        app.repo.add_subject("פייתון", "user", "test")
+        sid = next(iter(app.repo.subjects))
+        token = "t" * 40
+        server = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(app, ingest_token=token))
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        port = server.server_address[1]
+        conn = http.client.HTTPConnection("127.0.0.1", port)
+        body = _json.dumps({"name": "שיעור.txt", "subject_id": sid,
+                            "data_b64": base64.b64encode("רשימות ולולאות".encode()).decode()})
+        conn.request("POST", "/api/uploads", body.encode(), {"X-LearnLoop": "1", "Content-Type": "application/json",
+                                                             "Host": f"127.0.0.1:{port}"})
+        self.assertEqual(conn.getresponse().status, 200)
+        conn.close()
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        report = collect(LocalBrainTransport(port, token), Path(tmp.name))
+        self.assertEqual(report, {"sent": 1, "refused": 0})
+        app.run_cycle()
+        self.assertEqual(app.pending_approvals(), [])
+        self.assertEqual(len(app.repo.subjects), 1)
+        self.assertTrue(any(t.subject_id == sid for t in app.repo.topics.values()))
+        self.assertEqual(app.upload_queue, {})

@@ -1,0 +1,80 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "learnloop/enrichment/1",
+  "title": "Enrichment v1 – a few short new concepts (decision 2026-11-27)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "items"
+  ],
+  "properties": {
+    "items": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 6,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "title",
+          "explanation"
+        ],
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "explanation": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 900
+          },
+          "example": {
+            "type": "string",
+            "maxLength": 900
+          },
+          "try_it": {
+            "type": "string",
+            "maxLength": 400
+          },
+          "question": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "prompt",
+              "options",
+              "answer_index"
+            ],
+            "properties": {
+              "prompt": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              },
+              "options": {
+                "type": "array",
+                "minItems": 2,
+                "maxItems": 4,
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                }
+              },
+              "answer_index": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 3
+              },
+              "why": {
+                "type": "string",
+                "maxLength": 400
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

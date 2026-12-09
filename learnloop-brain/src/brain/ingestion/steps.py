@@ -20,6 +20,8 @@ from brain.i18n import msg, render, t
 from brain.domain.mastery import MasteryModel, PlaceholderMasteryModel, reassess
 from brain.domain.models import Chunk, ContentItem, Edge, Evidence, normalize_name
 from brain.domain.repository import InMemoryRepository
+from brain.domain.folders import folder_of
+from brain.uploads import route_of
 from brain.domain.study import count_file, envelope_context, resolve_context, topics_of_context
 from brain.model_gateway import ModelGateway
 
@@ -32,6 +34,10 @@ class Deps:
     model: ModelGateway
     mastery: MasteryModel = field(default_factory=PlaceholderMasteryModel)
     settings: object | None = None          # brain.settings.Settings; None = module defaults
+
+
+def _folder_mode(deps: "Deps") -> bool:
+    return bool(deps.settings and getattr(deps.settings.policy, "folder_subjects", False))
 
 
 def _low(deps: "Deps") -> float:
@@ -158,13 +164,32 @@ def plan(state: dict, deps: Deps) -> dict:
     chunk_ids = {c["chunk_id"] for c in state["envelope"]["chunks"]}
 
     proposed = analysis["subject"]
+    by_folder = _folder_mode(deps)
+    folder = folder_of(state["envelope"]) if by_folder else None
+    chosen = route_of(repo, state["envelope"])
     existing = None
-    if proposed.get("matched_subject_id") in repo.subjects:
-        existing = repo.subjects[proposed["matched_subject_id"]]
-    existing = existing or repo.find_subject(proposed["name"])
-    subject = {"name": existing.name if existing else proposed["name"],
-               "existing_id": existing.id if existing else None,
-               "confidence": proposed["confidence"]}
+    if chosen is not None:
+        # uploaded from the website with a subject she chose (decision 2026-11-27): no question
+        if chosen.get("subject_id") in repo.subjects:
+            existing = repo.subjects[chosen["subject_id"]]
+        else:
+            existing = repo.find_subject(chosen.get("new_subject", ""))
+        subject = {"name": existing.name if existing else chosen.get("new_subject", ""),
+                   "existing_id": existing.id if existing else None, "confidence": 1.0, "chosen": True}
+    elif folder is not None:
+        # Decision 2026-11-27: the user's folder IS the subject; the AI's guess is not used.
+        existing = repo.find_folder_subject(folder["key"])
+        subject = {"name": folder["name"], "existing_id": existing.id if existing else None,
+                   "confidence": 1.0, "folder": folder}
+    else:
+        if proposed.get("matched_subject_id") in repo.subjects:
+            existing = repo.subjects[proposed["matched_subject_id"]]
+        existing = existing or repo.find_subject(proposed["name"])
+        subject = {"name": existing.name if existing else proposed["name"],
+                   "existing_id": existing.id if existing else None,
+                   "confidence": proposed["confidence"]}
+        if by_folder:
+            subject["choose"] = True      # no subject folder -> the user picks the subject
 
     topics, dropped = [], []
     seen = set()
@@ -181,6 +206,8 @@ def plan(state: dict, deps: Deps) -> dict:
                  "chunk_ids": refs, "prerequisites": list(t.get("prerequisites", [])),
                  "related": list(t.get("related", [])), "skills": list(t.get("skills", []))}
         matched = repo.topics.get(t.get("matched_topic_id") or "")
+        if by_folder and matched is not None and (existing is None or matched.subject_id != existing.id):
+            matched = None                # a topic of another folder is a different topic here
         if matched is not None and existing is not None and matched.subject_id != existing.id:
             entry["conflict"] = (f"'{t['name']}' was matched to a topic of another subject")
         elif existing is not None:
@@ -228,7 +255,14 @@ def apply_changes(state: dict, deps: Deps) -> dict:
     # --- subject
     p = state["plan"]
     subj_req, subj_dec = decision_for("new_subject")
-    if subj_req is None:
+    if subj_req is None and p["subject"].get("folder"):
+        folder = p["subject"]["folder"]
+        subject = repo.find_folder_subject(folder["key"]) or repo.add_folder_subject(
+            folder, msg("h.subject_from_folder"))
+    elif subj_req is None and p["subject"].get("chosen") and p["subject"]["existing_id"] is None:
+        subject = repo.find_subject(p["subject"]["name"]) or repo.add_subject(
+            p["subject"]["name"], "user", msg("h.subject_by_user"))
+    elif subj_req is None:
         low_req, low_dec = decision_for("low_confidence", "subject:" + str(p["subject"]["existing_id"]))
         if low_dec is not None and low_dec["action"] == "reject":
             return _finish(repo, key, summary, msg("note.subject_rejected"), [low_req])
@@ -279,6 +313,10 @@ def apply_changes(state: dict, deps: Deps) -> dict:
             if c_dec["action"] == "correct":
                 name = c_dec["correction"].get("name") or name
             mode, approval = "approved", c_req["id"]
+        if t["confidence"] < _low(deps) and _folder_mode(deps):
+            # decision 2026-11-27: no topic questions – an unsure topic is simply not added
+            summary["skipped"].append(msg("skip.unsure", topic=name))
+            continue
         if t["confidence"] < _low(deps):
             req, dec = decision_for("low_confidence", "topic:" + t["name"])
             if dec["action"] == "reject":

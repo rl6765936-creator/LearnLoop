@@ -16,5 +16,5 @@ export function createStore(initial) {
 export const initialState = {
   view: "home", subjectId: null, subjects: [], approvals: [], classifications: [], schedule: null, strengths: [], next: null,
   dashboard: null, subjectNext: null, activity: null, activitySubject: null, feedback: {}, result: null, finished: null, history: null,
-  settings: [], log: [], system: null, busy: false, error: null,
+  settings: [], log: [], system: null, enrichment: null, uploads: null, addSubject: null, busy: false, error: null,
 };

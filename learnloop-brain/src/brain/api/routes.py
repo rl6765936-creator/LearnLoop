@@ -221,3 +221,53 @@ def settings(app, body):
 @route("GET", "/api/log")
 def log(app, body):
     return {"log": app.cycle_log[-50:]}
+
+
+@route("GET", "/api/enrichment")
+def enrichment(app, body):
+    """Enrichment page (decision 2026-11-27): weekly concepts per subject + general items."""
+    from brain import enrichment as en
+    return en.overview(app)
+
+
+@route("POST", "/api/enrichment/general")
+def enrichment_general(app, body):
+    """The button: a few general enrichment items now (one small AI call, within the budget)."""
+    from brain import enrichment as en
+    items = en.run_general(app, body.get("focus"))
+    app.commit()
+    return {"items": items}
+
+
+@route("POST", "/api/enrichment/like")
+def enrichment_like(app, body):
+    """The heart on an enrichment item: more like it next time."""
+    from brain import enrichment as en
+    out = en.toggle_like(app, body.get("title"))
+    app.commit()
+    return out
+
+
+@route("POST", "/api/uploads")
+def upload_file(app, body):
+    """A file from the website + the subject she chose. The brain does NOT read it: the local
+    Collector collects it, reads it and filters secrets, like any manual upload."""
+    from brain import uploads
+    out = uploads.add_file(app, body)
+    app.commit()
+    return out
+
+
+@route("GET", "/api/uploads")
+def upload_status(app, body):
+    from brain import uploads
+    return uploads.status(app)
+
+
+@route("POST", "/api/topics")
+def add_topic(app, body):
+    """A topic she typed herself, under a chosen subject."""
+    from brain import uploads
+    out = uploads.add_topic(app, body)
+    app.commit()
+    return out

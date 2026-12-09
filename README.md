@@ -8,7 +8,7 @@ LearnLoop reads the study folder you approve, understands what you are learning,
 
 ![Python](https://img.shields.io/badge/Python-3.13-3776AB?logo=python&logoColor=white)
 ![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6?logo=windows&logoColor=white)
-![pytest](https://img.shields.io/badge/tests-538%20passing-2EA043?logo=pytest&logoColor=white)
+![pytest](https://img.shields.io/badge/tests-575%20passing-2EA043?logo=pytest&logoColor=white)
 
 🐍 Python &nbsp;·&nbsp; 🧠 LangGraph &nbsp;·&nbsp; 🗄️ SQLite (encrypted) &nbsp;·&nbsp; 🤖 OpenAI &nbsp;·&nbsp; 🌿 Git (dulwich) &nbsp;·&nbsp; 🌐 JavaScript UI (Hebrew RTL) &nbsp;·&nbsp; 🧪 pytest
 
@@ -30,7 +30,10 @@ LearnLoop turns the material you already have into a **living knowledge map**, b
 | 🔒 **Local-first & encrypted** | All data stays on your machine in an encrypted SQLite database (AES-256-GCM). Keys are protected by **Windows DPAPI**, with an offline recovery code. |
 | 🛡️ **Secrets never leave** | A local filter removes API keys, passwords, private keys, Israeli IDs, credit cards and IBANs **before** anything is sent. Uncertain? The file is held for review — *fail closed*. |
 | 🧠 **Evidence-based mastery** | An approved **Bayesian mastery model** combines quizzes, explanations, application, debugging and retention — weighted by independence (solved alone vs. with hints). |
-| 🤝 **Human-in-the-loop** | New subjects, low confidence, conflicts and large graph changes pause the **LangGraph** workflow and wait for your decision; it resumes exactly where it stopped. |
+| 🗂️ **Your folders are your subjects** | Each folder `year/subject` becomes a subject automatically; the AI finds the *topics* inside. Existing knowledge was regrouped once — without a single extra AI call. |
+| 🤝 **Human-in-the-loop** | Only a file with no subject folder asks you a question (pick a subject or add one). The **LangGraph** workflow pauses and resumes exactly where it stopped. |
+| ➕ **Add it yourself** | Upload a file or type a topic on the website and pick its subject right away. The file is still read and secret-filtered by the Collector before anything reaches the AI. |
+| ✨ **Weekly enrichment** | New concepts for the subjects you study now, and on-demand general enrichment (skills, AI prompts, tools) — names only are sent, within the budget. |
 | 🎯 **The model proposes, the code decides** | Every AI output is validated against strict JSON Schemas. Permissions, approvals, grading of closed questions and all writes are plain, tested code. |
 | 💸 **Hard budget** | Every AI call is cost-estimated *before* it is sent. Monthly cap, prepaid credit, graceful pause when credit runs out — the queue is never lost. |
 | 🧭 **Learning without burden** | Short quizzes, games, summaries, challenges and an evolving project. Skipping costs nothing. |
@@ -97,7 +100,7 @@ Synthetic Hebrew scenarios (13 per provider) covering subject and topic detectio
 | Valid Hebrew output | 1.00 | 1.00 |
 | Median latency | 2.5 s | 2.0 s |
 
-Plus a before/after comparison framework with fixed thresholds, metadata-only telemetry, and **538 automated tests** (unit, integration, end-to-end) — including real Windows DPAPI tests.
+Plus a before/after comparison framework with fixed thresholds, metadata-only telemetry, and **575 automated tests** (unit, integration, end-to-end) — including real Windows DPAPI tests.
 
 ## Tech stack
 
@@ -131,7 +134,7 @@ cd ..\learnloop-brain; $env:PYTHONPATH = "src"
 # open http://127.0.0.1:8765
 ```
 
-**Daily use:** double-click `learnloop-brain\1-start-brain.cmd`, `2-start-collector.cmd` and `3-open-learnloop.cmd`.
+**Daily use:** run `learnloop-brain\make-desktop-shortcut.ps1` once, then double-click the **LearnLoop** icon on the Desktop (it starts the brain and the Collector and opens the site).
 Connecting a real AI provider is a separate, explicit step — see [`learnloop-brain/docs/privacy.md`](learnloop-brain/docs/privacy.md).
 
 ## Running the tests

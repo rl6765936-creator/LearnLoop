@@ -63,6 +63,14 @@ class LocalBrainTransport:
     def send_activity(self, summary: dict) -> dict:
         return self._post("/api/ingest/activity", json.dumps(summary, ensure_ascii=False).encode("utf-8"))
 
+    def pending_uploads(self) -> list[dict]:
+        """Files uploaded on the website, waiting to be read and filtered here."""
+        return self._post("/api/ingest/uploads", b"{}").get("uploads", [])
+
+    def upload_done(self, upload_id: str, status: str, message: str = "") -> dict:
+        return self._post("/api/ingest/uploads/done",
+                          json.dumps({"id": upload_id, "status": status, "message": message}).encode("utf-8"))
+
     def revoke(self, source_id: str) -> dict:
         return self._post("/api/ingest/revoke", json.dumps({"source_id": source_id}).encode())
 

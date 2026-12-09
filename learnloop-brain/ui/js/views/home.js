@@ -88,7 +88,7 @@ function subjectCard(sub, state, actions) {
     h("span", { class: "hd" }, mono(id, 52), h("span", { class: "lvl" }, studyChip(sub, counts))),
     h("h4", {}, h("bdi", {}, sub.name),
       sub.indicator === "red" ? h("span", { class: "red-indicator", role: "img", "aria-label": "בוחן פתוח יותר מיומיים", title: "בוחן פתוח יותר מיומיים" }) : null),
-    h("span", { class: "t" }, plural(sub.topics || 0, "נושא", "נושאים"), counts.understood ? ` · ${counts.understood} הובנו` : ""),
+    h("span", { class: "t" }, sub.year ? `${sub.year} · ` : "", plural(sub.topics || 0, "נושא", "נושאים"), counts.understood ? ` · ${counts.understood} הובנו` : ""),
     h("span", { class: "pct" }, h("span", { class: "num" }, percent(sub.mastery)), h("small", {}, "רמת שליטה")),
     bar(sub.mastery),
     h("span", { class: "focus" }, focus ? [icon(focus[0], 15), focus[1], " ", h("b", {}, h("bdi", {}, focus[2]))] : "אין עדיין נושא בפוקוס"));

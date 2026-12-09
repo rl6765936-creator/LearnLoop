@@ -50,6 +50,12 @@ class InMemoryRepository:
         self.study_contexts: dict[tuple[str, str, str], object] = {}
         self.skills: dict[str, object] = {}                     # spec §13 Skill (partOf a topic)
         self.classification_requests: dict[str, dict] = {}
+        # Decision 2026-11-27: subject = the user's folder "<year>/<subject folder>".
+        # subject_id -> folder key, e.g. "שנה ב/פייתון". Subjects without an entry were named
+        # by the user for a file that had no subject folder.
+        self.subject_folders: dict[str, str] = {}
+        # upload id -> the subject she chose when uploading from the website (uploads.py)
+        self.upload_routes: dict[str, dict] = {}
         self._ids = itertools.count(1)
 
     # ---------- ids / idempotency ----------
@@ -95,6 +101,24 @@ class InMemoryRepository:
         self.record("subject", subject.id, "created", None, asdict(subject), reason,
                     "approved", approval_id)
         return subject
+
+    def find_folder_subject(self, folder_key: str) -> Subject | None:
+        key = normalize_name(folder_key)
+        return next((self.subjects[sid] for sid, k in self.subject_folders.items()
+                     if normalize_name(k) == key and sid in self.subjects), None)
+
+    def add_folder_subject(self, folder: dict, reason: str) -> Subject:
+        """A subject that IS one of the user's folders – her own structure is the approval."""
+        subject = Subject(self.new_id("subj"), folder["name"].strip(), "folder:" + folder["key"])
+        self.subjects[subject.id] = subject
+        self.subject_folders[subject.id] = folder["key"]
+        self.record("subject", subject.id, "created", None,
+                    dict(asdict(subject), folder=folder["key"]), reason, "user", subject.approval_id)
+        return subject
+
+    def year_of(self, subject_id: str) -> str | None:
+        key = self.subject_folders.get(subject_id)
+        return key.split("/", 1)[0] if key else None
 
     def find_topic(self, subject_id: str, name: str) -> Topic | None:
         key = normalize_name(name)

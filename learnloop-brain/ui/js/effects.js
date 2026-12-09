@@ -3,7 +3,17 @@
 const reduced = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 const finePointer = () => window.matchMedia?.("(hover: hover) and (pointer: fine)").matches;
 
-// ---------- pink-and-gold sparkle trail: one fixed canvas, never intercepts clicks ----------
+// Pink and gold are the base of the trail; about a quarter of the sparks take the color of the space you
+// are in (the subject's color inside a subject, peach on the home page).
+const GOLD = ["245,142,170", "245,142,170", "245,189,85"];
+const PEACH = "255,173,141";
+let accent = PEACH;
+export function setSparkleAccent(hex) {
+  const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex || "");
+  accent = m ? [1, 2, 3].map((i) => parseInt(m[i], 16)).join(",") : PEACH;
+}
+
+// ---------- gold sparkle trail: one fixed canvas, never intercepts clicks ----------
 export function startSparkles() {
   if (reduced() || !finePointer()) return () => {};
   const canvas = document.createElement("canvas");
@@ -41,7 +51,7 @@ export function startSparkles() {
     if (parts.length > 34) parts.shift();
     parts.push({ x: x + (Math.random() - 0.5) * 8, y: y + (Math.random() - 0.5) * 8, vx: (Math.random() - 0.5) * 0.3,
       vy: 0.12 + Math.random() * 0.3, s: 1.8 + Math.random() * 2.2, t: 0, life: 600 + Math.random() * 400,
-      c: Math.random() < 0.6 ? "245,142,170" : "245,189,85" });
+      c: Math.random() < 0.28 ? accent : GOLD[Math.floor(Math.random() * GOLD.length)] });
     if (!raf) { prev = performance.now(); raf = requestAnimationFrame(step); }
   };
   fit();

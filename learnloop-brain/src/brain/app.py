@@ -48,6 +48,10 @@ class LearnLoopApp:
         self.app_links: dict[str, str] = {}          # app -> subject_id | "not_study" | "skipped" (her answers)
         self.activities = ActivityService(self.repo, model, self.mastery, self.settings)
         self.cycle_log: list[str] = []
+        self.enrichment: dict = {}                   # enrichment page (decision 2026-11-27), see enrichment.py
+        self.flags: dict = {}                        # one-time steps already done (e.g. folder regrouping)
+        self.upload_queue: dict[str, dict] = {}      # files from the website waiting for the Collector
+        self.upload_results: list[dict] = []         # what the Collector did with them (names only)
         self.store = store
         if store is not None:
             store.load(self)
@@ -179,16 +183,31 @@ class LearnLoopApp:
         self.ingestion.put_back([e for e in batch if e["file"]["rel_path"] in failed])
         text = summary.text(self.lang)
         self.cycle_log.append(text)
+        self._weekly_enrichment()
         if batch:
             self.repo.record("cycle", trigger, "ran", None, {"files": len(batch)}, msg("h.cycle_ran", trigger_key=f"trigger.{trigger}"),
                              "user" if trigger == "user_request" else "autonomous")
         return {"processed": len(batch), "waiting": len(summary.waiting), "failed": len(summary.failed),
                 "rejected": summary.rejected, "duplicates": summary.duplicates, "summary": text}
 
+    def _weekly_enrichment(self) -> None:
+        """Decision 2026-11-27: once a week, a few new concepts (live mode only; never blocks a cycle)."""
+        if getattr(self, "mode", None) != "live":
+            return
+        from brain import enrichment
+        try:
+            enrichment.run_weekly(self)
+        except Exception as e:                   # budget / provider issue: try again next cycle
+            self.repo.record("enrichment", "weekly", "postponed", None, {"reason": type(e).__name__},
+                             msg("h.enrichment_postponed"), "autonomous")
+
     # ------------------------------------------------------------ approvals
     def pending_approvals(self) -> list[dict]:
+        choices = self.subject_choices()
         return [dict({k: r[k] for k in ("id", "kind", "options", "count")},
-                     summary=render(r.get("summary_msg") or r["summary"], self.lang))
+                     summary=render(r.get("summary_msg") or r["summary"], self.lang),
+                     suggestion=(r.get("refs") or [None])[0] if r["kind"] == "new_subject" else None,
+                     subjects=choices if r["kind"] == "new_subject" else None)
                 for r in self.supervisor.center.pending_grouped()]
 
     def decide(self, request_id: str, action: str, correction: dict | None = None) -> dict:
@@ -230,10 +249,20 @@ class LearnLoopApp:
         out = []
         for s in self.repo.subjects.values():
             states = Counter(t.state for t in self.repo.topics.values() if t.subject_id == s.id)
+            scored = [t.score for t in self.repo.topics.values() if t.subject_id == s.id and t.score is not None]
             out.append({"id": s.id, "name": s.name, "indicator": indicators.get(s.id),
                         "topics": sum(states.values()), "states": dict(states),
+                        "year": self.repo.year_of(s.id), "folder": self.repo.subject_folders.get(s.id),
+                        # average estimate of the topics that HAVE evidence; None = no evidence yet
+                        "mastery_percent": round(100 * sum(scored) / len(scored)) if scored else None,
                         "periods": study.subject_periods(self.repo, s.id)})
-        return out
+        return sorted(out, key=lambda x: (x["year"] or "~", x["name"].casefold()))
+
+    def subject_choices(self) -> list[dict]:
+        """For the ONE remaining question (a file without a subject folder): pick or add."""
+        return sorted(({"id": s.id, "name": s.name, "year": self.repo.year_of(s.id)}
+                       for s in self.repo.subjects.values()),
+                      key=lambda x: (x["year"] or "~", x["name"].casefold()))
 
     def dashboard(self, subject_id: str) -> dict:
         """Progress overview of one subject (spec §41)."""
@@ -243,6 +272,7 @@ class LearnLoopApp:
         return {
             "subject": self.repo.subjects[subject_id].name,
             "subject_id": subject_id,
+            "year": self.repo.year_of(subject_id),
             "learned": [t.name for t in topics if t.state == "understood"],
             "in_progress": [t.name for t in topics if t.state in ("learning", "reinforce")],
             # 'new' = no evidence in the system yet – NOT proof that she never studied it

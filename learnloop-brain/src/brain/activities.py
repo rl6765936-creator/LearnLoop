@@ -38,7 +38,7 @@ CODE_GRADED = ("multiple_choice", "match")
 class Activity:
     id: str
     type: str
-    purpose: str                      # learn | reinforce | retention | transfer | understand_code
+    purpose: str                      # learn | reinforce | retention | transfer | understand_code | mini_project
                                       # | placement | track_project | refresh (spec §21 track)
     subject_id: str
     topic_ids: list[str]
@@ -240,7 +240,10 @@ class ActivityService:
                 spec["mistake_type"] = mistake
             if ability:
                 spec["use_strength"] = ability
-        if activity_type == "project":
+        if purpose == "mini_project":
+            # decision 2026-11-27: a small standalone project per topic, every part explained, 3 questions
+            spec["mini_project"], spec["max_items"] = True, 3
+        elif activity_type == "project":
             # spec §23: the project evolves with her – continue the last one instead of starting over
             prev = [a for a in self.repo.activities.values()
                     if a.subject_id == subject.id and a.type == "project" and a.status == "finished"]
@@ -383,6 +386,8 @@ class ActivityService:
         if a.type == "project":
             out["code"] = a.content.get("code", "")
             out["code_author"] = "ai"            # spec §7: shown as AI-generated
+            if a.content.get("code_parts"):
+                out["code_parts"] = a.content["code_parts"]
         if a.content.get("summary_text"):
             out["summary_text"] = a.content["summary_text"]
         return out

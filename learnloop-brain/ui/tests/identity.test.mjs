@@ -12,10 +12,13 @@ test("the same subjects always get the same identity (also after a reload)", () 
 });
 
 test("subjects from the approved initial mapping get their color and shape", () => {
-  const m = assignIdentities([{ id: "subj_1", name: "Python" }, { id: "subj_2", name: "C#" }, { id: "subj_3", name: "בינה מלאכותית" }]);
-  assert.equal(m.get("subj_1").shape, "hexagon");
-  assert.equal(m.get("subj_2").shape, "diamond");
-  assert.equal(m.get("subj_3").shape, "star");
+  const m = assignIdentities([{ id: "subj_1", name: "Python" }, { id: "subj_2", name: "C#" }, { id: "subj_3", name: "סוכני AI" },
+    { id: "subj_4", name: "אלגוריתמים" }, { id: "subj_5", name: "מסדי נתונים" }]);
+  assert.equal(m.get("subj_1").key, "lavender");
+  assert.equal(m.get("subj_2").key, "sky");
+  assert.equal(m.get("subj_3").shape, "orbit");
+  assert.equal(m.get("subj_4").key, "mint");
+  assert.equal(m.get("subj_5").shape, "cylinder");
   assert.equal(knownSlot("  python "), 0);
   assert.equal(knownSlot("Rust"), null);
 });
@@ -42,4 +45,9 @@ test("beyond the palette the shape still varies, and every shape exists", () => 
   const list = Array.from({ length: 40 }, (_, i) => ({ id: `subj_${i + 1}`, name: `x${i}` }));
   for (const v of assignIdentities(list).values()) assert.ok(SHAPES[v.shape], v.shape);
   assert.ok(identityFor("subj_99", "Haskell").base.startsWith("#"));
+});
+
+test("every palette has five tones and the star is never a subject shape", () => {
+  for (const p of PALETTE) for (const k of ["l1", "l2", "mid", "strong", "ink"]) assert.match(p[k], /^#[0-9A-F]{6}$/i);
+  assert.ok(!PALETTE.some((p) => p.shape === "star"));
 });

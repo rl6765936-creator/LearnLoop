@@ -19,6 +19,7 @@ ANALYSIS = "content_analysis"
 DECISION = "approval"
 ACTIVITY = "activity"
 GRADING = "grading"
+ENRICHMENT = "enrichment"
 
 
 class ContractError(ValueError):

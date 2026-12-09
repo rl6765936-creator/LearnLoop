@@ -22,6 +22,7 @@ function head(d, id, counts) {
       h("div", {},
         h("h1", {}, h("bdi", {}, d.subject)),
         h("div", { class: "chips" },
+          d.year ? h("span", { class: "first" }, d.year) : null,
           d.periods.length ? d.periods.map((p, i) => h("span", { class: i === 0 ? "first" : "" }, periodLabel(p)))
             : h("span", { class: "first" }, "תקופה: לא ידוע"),
           h("span", {}, `${d.topics.length} נושאים`),
@@ -68,6 +69,8 @@ function topicCard(d, t, events, actions) {
       st === "understood" ? icon("circle-check", 20) : null,
       h("span", { class: "acts" },
         acts.map(([txt, fn]) => h("button", { type: "button", onclick: fn }, txt)),
+        h("button", { type: "button", title: "פרויקט קטן עם הסבר לכל חלק בקוד ו־3 שאלות הבנה",
+          onclick: () => actions.startActivity(t.id, "project", "mini_project") }, "מיני־פרויקט"),
         h("button", { type: "button", onclick: () => actions.showHistory(t.id, t.name), "aria-label": `היסטוריה של ${t.name}` }, "היסטוריה"))),
     st !== "new" && score !== null ? bar(score, `thin st-${st}`) : null);
 }
@@ -182,7 +185,7 @@ export function subjectView(state, actions) {
   const counts = countStates(d.topics);
   return h("div", { class: "stack", style: { ...subjectVars(id), gap: "20px" } },
     h("div", { class: "subj-head" }, head(d, id, counts), nextCard(state, d, actions)),
-    sectionHead("הנושאים", null, "h3", "לפי מצב הידע"),
+    sectionHead("הנושאים", textLink("+ הוספת קובץ או נושא", () => actions.addFor(d.subject_id)), "h3", "לפי מצב הידע"),
     d.topics.length ? board(d, events, actions)
       : h("div", { class: "glass card" }, emptyState("עוד אין נושאים", "הם יופיעו אחרי שהחומר הראשון יעובד.", null, "layers", "butter")),
     state.history ? h("div", { class: "history-card glass", id: "topic-history" },
