@@ -181,7 +181,8 @@ def next_for_subject(app, body, sid):
 
 @route("POST", "/api/activities")
 def create_activity(app, body):
-    view = app.start_activity(body["topic_id"], body["activity_type"], body.get("purpose", "learn"))
+    view = app.start_activity(body["topic_id"], body["activity_type"], body.get("purpose", "learn"),
+                              body.get("game_style"))
     app.commit()
     return view
 
@@ -189,6 +190,13 @@ def create_activity(app, body):
 @route("POST", r"/api/activities/(?P<aid>[\w-]+)/continue")
 def continue_activity(app, body, aid):
     return app.continue_activity(aid)
+
+
+@route("POST", r"/api/activities/(?P<aid>[\w-]+)/pair")
+def check_pair(app, body, aid):
+    """Card games: one pair checked, nothing saved."""
+    return {"match": app.activities.check_pair(aid, str(body.get("item_id", "")), str(body.get("left", "")),
+                                               str(body.get("right", "")))}
 
 
 @route("POST", r"/api/activities/(?P<aid>[\w-]+)/answer")

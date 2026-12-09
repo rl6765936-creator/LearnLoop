@@ -93,6 +93,8 @@ def fake_activity(spec: dict) -> dict:
              "reference_answer": "empty list key idea", "evidence_type": "debug", "topic": topic},
         ],
     }[kind]
+    if kind == "game" and spec.get("game_style") in ("memory", "dobble"):     # card games: more, shorter pairs
+        items[0]["pairs"] = [[f"term {i}", f"meaning {i}"] for i in range(1, 7)]
     result = {"title": f"{kind.capitalize()}: {topic}", "items": items[: spec.get("max_items", 5)]}
     if kind == "summary":
         result["summary_text"] = f"Short summary of {topic} (synthetic)."
@@ -166,7 +168,7 @@ def _fake_activity_he(spec: dict) -> dict:
             item["options"] = [HE["opt"].format(topic=topic, x=x) for x in "אבג"]
             item["hint"] = HE["hint"]
         if item["kind"] == "match":
-            item["pairs"] = [[HE["term"].format(i=i), HE["meaning"].format(i=i)] for i in (1, 2, 3)]
+            item["pairs"] = [[HE["term"].format(i=i), HE["meaning"].format(i=i)] for i in range(1, len(item["pairs"]) + 1)]
     en["title"] = f"{topic}"
     if kind == "summary":
         en["summary_text"] = HE["summary"].format(topic=topic)

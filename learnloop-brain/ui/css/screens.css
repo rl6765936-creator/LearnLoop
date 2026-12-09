@@ -252,3 +252,27 @@ td.muted{white-space:normal;line-height:1.5}
 /* Code inside a question: always shown with the question, left-to-right */
 .q-code{margin:4px 0 16px}
 .q-code .code{direction:ltr;text-align:left;font-size:14.5px;padding:16px 20px;white-space:pre;overflow-x:auto}
+/* Card games (memory / Dobble-style) */
+.game{margin:6px 0 10px}
+.game-how{color:var(--ink3);font-size:14px;margin:0 0 14px}
+.game-status{color:var(--ink2);font-size:14px;font-weight:600;margin:14px 0 0}
+.mem-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.mem-card{position:relative;height:104px;border:0;border-radius:18px;cursor:pointer;font:inherit;padding:10px;display:grid;place-items:center;
+  background:linear-gradient(135deg,var(--s-from,#F58EAA),var(--s-to,#FF9E7A));color:#fff;box-shadow:0 10px 24px -14px rgba(200,90,120,.6);
+  transition:transform .25s, background .25s}
+.mem-card:hover:not(:disabled){transform:translateY(-3px)}
+.mem-card .face{display:none;font-size:14.5px;font-weight:700;line-height:1.35;text-align:center}
+.mem-card.up{background:rgba(255,255,255,.92);color:var(--ink);box-shadow:inset 0 0 0 2px var(--s-from,#F58EAA)}
+.mem-card.up .face{display:block}.mem-card.up .back{display:none}
+.mem-card.r.up{background:#FFF8EC}
+.mem-card.found{background:rgba(120,207,198,.25);box-shadow:inset 0 0 0 2px #78CFC6;cursor:default}
+.dob-round{font-size:13px;font-weight:700;color:var(--ink3);margin-bottom:12px}
+.dob-cards{display:flex;gap:22px;align-items:center;flex-wrap:wrap;justify-content:center}
+.dob-disc{border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.85);box-shadow:inset 0 0 0 3px var(--s-from,#F58EAA),0 16px 34px -20px rgba(200,90,120,.6)}
+.dob-disc.term{width:190px;height:190px;font-size:20px;font-weight:800;padding:24px;text-align:center;color:var(--s-ink,var(--ink))}
+.dob-disc.opts{width:360px;height:360px;position:relative;display:flex;flex-wrap:wrap;align-content:center;justify-content:center;gap:8px;padding:46px}
+.dob-sym{border:0;border-radius:16px;padding:8px 12px;font:inherit;font-size:13.5px;font-weight:700;cursor:pointer;background:#FFF3E6;color:var(--ink);max-width:150px;line-height:1.3}
+.dob-sym:nth-child(3n){transform:rotate(-6deg)}.dob-sym:nth-child(3n+1){transform:rotate(5deg)}
+.dob-sym:hover:not(:disabled){background:#FFE3EC}
+.dob-sym.no{opacity:.35;text-decoration:line-through;cursor:default}
+.dob-done{display:flex;flex-direction:column;align-items:center;gap:10px;padding:30px;color:var(--s-ink,var(--ink))}

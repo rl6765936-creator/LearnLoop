@@ -2,6 +2,7 @@
 import { h } from "../dom.js";
 import { emptyState, ghostButton, icon, iconTile, identityOf, mono, primaryButton, stateChip, statePill } from "../components.js";
 import { feedbackClass, percent, stateLabel, TYPE_LABELS } from "../format.js";
+import { dobbleGame, memoryGame } from "../games.js";
 
 const LETTERS = ["א", "ב", "ג", "ד", "ה", "ו", "ז", "ח"];
 const KIND = { multiple_choice: ["בחירה מרובה", "sky"], match: ["התאמה", "teal"], explain: ["תשובה פתוחה", "butter"] };
@@ -49,8 +50,10 @@ function subjectOfState(state) {
   return sub ? { sub, id: identityOf(sub.id, sub.name) } : null;
 }
 
-function answerArea(a, item) {
+function answerArea(a, item, actions) {
   const key = `${a.id}:${item.id}`;
+  if (item.kind === "match" && a.game_style === "memory") return memoryGame(a, item, actions);
+  if (item.kind === "match" && a.game_style === "dobble") return dobbleGame(a, item, actions);
   if (item.kind === "multiple_choice") {
     const opts = h("div", { class: "opts", role: "radiogroup", "aria-label": item.prompt }, item.options.map((opt, i) => {
       const sel = picked.get(key) === i;
@@ -79,17 +82,19 @@ function questionCard(state, actions, a, current, index) {
     h("h2", {}, "ענית על כל השאלות"),
     h("p", { class: "note" }, "אפשר לסיים ולראות מה השתנה בהערכה, ולמה."),
     h("div", { class: "qfoot" }, primaryButton("לסיים", () => actions.finish())));
-  const input = answerArea(a, current);
+  const input = answerArea(a, current, actions);
   const check = () => { const v = input.read(); if (v !== null) actions.answer(current.id, v); };
-  const [kind, color] = KIND[current.kind] || ["שאלה", "sky"];
+  const game = current.kind === "match" && (a.game_style === "memory" || a.game_style === "dobble");
+  const [kind, color] = game ? [a.game_style === "memory" ? "משחק זיכרון" : "משחק דאבל", "teal"] : KIND[current.kind] || ["שאלה", "sky"];
   const pillColors = { sky: ["rgba(145,210,239,.3)", "#3D86A8"], teal: ["rgba(120,207,198,.28)", "#3E9C93"], butter: ["rgba(255,225,138,.5)", "#9A6A10"] }[color];
   return h("div", { class: "qcard glass" },
-    h("div", { class: "qn" }, `שאלה ${index + 1}`, h("span", { class: "pill", style: { background: pillColors[0], color: pillColors[1] } }, kind)),
+    h("div", { class: "qn" }, game ? "משחק" : `שאלה ${index + 1}`, h("span", { class: "pill", style: { background: pillColors[0], color: pillColors[1] } }, kind)),
     promptWithCode(current.prompt),
     current.code ? h("div", { class: "q-code" }, codeBlock(current.code)) : null,
     a.code ? [h("p", { class: "ai-note" }, icon("bot"), "הקוד נוצר על ידי AI ולא נחשב כקוד שכתבת"), codeBlock(a.code),
       a.code_parts ? codeExplained(a.code_parts) : null] : null,
     input.el,
+    game ? h("div", { class: "qfoot" }, h("button", { class: "tbtn mut", type: "button", onclick: () => actions.finish() }, "לסיים עכשיו")) :
     h("div", { class: "qfoot" },
       current.has_hint ? h("button", { class: "tbtn", type: "button", title: "רמז משפיע על הערכת העצמאות", onclick: () => actions.hint(current.id) }, icon("lightbulb"), "רמז") : null,
       h("button", { class: "tbtn mut", type: "button", title: "צפייה בפתרון משפיעה על הערכת העצמאות", onclick: () => actions.solution(current.id) }, icon("eye"), "להראות פתרון"),

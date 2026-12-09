@@ -61,6 +61,7 @@ TASKS = {
         "incomplete: complete the missing parts; careless: quick careful practice).\n"
         "- If spec.use_strength is given, include items of that kind (e.g. explain), building on her strength.\n"
         "- If spec.previous_project is given, extend that project (it is AI-generated code) instead of starting over.\n"
+        "- If spec.game_style is given (memory / dobble card game): follow spec.game_rule exactly.\n"
         "- If spec.mini_project is true: write ONE small, complete, runnable project (about 30-80 lines) that uses "
         "the topic in a realistic way, in the language of the subject. Put it in code, and ALSO split it into "
         "code_parts in order (each: title, the exact code of that part, explanation in 2-5 plain sentences of what "

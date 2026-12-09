@@ -14,11 +14,11 @@ const waitingCount = (sub) => (sub.yearA ? (waiting(sub).length ? 1 : 0) : waiti
 
 function quizRow(t, actions) {
   const [ic, color] = LOOK[t.state] || LOOK.new;
-  const learned = t.state === "understood" || t.state === "reinforce";
   return h("div", { class: "qi" }, iconTile(ic, color),
     h("div", { class: "tx" }, h("b", {}, h("bdi", {}, t.name), " ", statePill(t.state)),
       h("span", {}, t.score !== null && t.score !== undefined ? percent(t.score) : "עוד לא נבדק")),
-    learned ? h("button", { class: "go alt", type: "button", onclick: () => actions.startActivity(t.id, "game", "reinforce") }, "משחק") : null,
+    h("button", { class: "go alt", type: "button", onclick: () => (actions.startGame ? actions.startGame(t.id, "memory")
+      : actions.startActivity(t.id, "game", "reinforce")) }, "משחק"),
     h("button", { class: "go", type: "button", onclick: () => actions.startActivity(t.id, "quiz", t.state === "reinforce" ? "reinforce" : "learn") },
       t.state === "understood" ? "חזרה" : "בוחן"));
 }
