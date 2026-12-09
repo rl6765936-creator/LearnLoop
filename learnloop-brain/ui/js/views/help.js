@@ -1,6 +1,6 @@
 // "How it works": a plain explanation for someone who opens LearnLoop for the first time.
 import { h } from "../dom.js";
-import { icon, iconTile, primaryButton, sectionHead, stateGlyph } from "../components.js";
+import { icon, iconTile, primaryButton, quietFold, quietFolds, sectionHead, stateGlyph } from "../components.js";
 
 const STEPS = [
   ["folder-kanban", "pink", "שמים חומר בתיקייה", "כל מה שנמצא בתיקיית הלימודים שאישרת (למשל שנה ב ← פייתון) נקרא אוטומטית. "
@@ -22,7 +22,7 @@ const STATES = [
 ];
 
 export function helpView(state, actions) {
-  return h("div", { class: "vstack", style: { gap: "20px", maxWidth: "980px" } },
+  return h("div", { class: "vstack", style: { gap: "20px" } },
     h("header", { class: "page-head" },
       h("h1", {}, "איך LearnLoop עובד"),
       h("p", {}, "LearnLoop עוקב אחרי מה שאת לומדת, מעריך מה כבר ברור לך ומציע בכל פעם צעד קטן אחד. "
@@ -31,19 +31,19 @@ export function helpView(state, actions) {
       sectionHead("חמישה דברים שצריך לדעת", null, "h3"),
       h("div", { class: "help-steps" }, STEPS.map(([ic, color, t, d]) => h("div", { class: "help-step" },
         iconTile(ic, color), h("div", {}, h("b", {}, t), h("p", {}, d)))))),
-    h("div", { class: "panel glass" },
-      sectionHead("מה אומרים ארבעת המצבים", null, "h3"),
-      h("dl", { class: "help-states" }, STATES.map(([k, t, d]) => h("div", {},
-        h("dt", {}, stateGlyph(k, 16), t), h("dd", {}, d))))),
-    h("div", { class: "panel glass" },
-      sectionHead("איפה מה נמצא", null, "h3"),
+    quietFolds(
+      quietFold("help:states", "circle-help", "מה אומרים ארבעת המצבים", "", () =>
+        h("dl", { class: "help-states" }, STATES.map(([k, t, d]) => h("div", {},
+          h("dt", {}, stateGlyph(k, 16), t), h("dd", {}, d))))),
+      quietFold("help:where", "map", "איפה מה נמצא", "", () =>
       h("ul", { class: "help-where" },
-        h("li", {}, h("b", {}, "בית"), " – תמונת הלמידה הכללית והצעד הבא."),
+        h("li", {}, h("b", {}, "בית"), " – הצעד הבא, ומתחתיו מושג היום, תמונת מצב והישגים בלחיצה."),
+        h("li", {}, h("b", {}, "למידה"), " – בחנים, פרויקטים והעשרה, עם מתג קטן למעלה."),
+        h("li", {}, h("b", {}, "התקדמות"), " – הסיכום השבועי, ההתקדמות וההישגים."),
         h("li", {}, h("b", {}, "הוספה"), " – קובץ או נושא שמוסיפים בעצמך."),
-        h("li", {}, h("b", {}, "העשרה"), " – מושגים חדשים, פעם בשבוע ובכל רגע בלחיצה."),
-        h("li", {}, h("b", {}, "החלטות ממתינות"), " – רק קבצים שלא ברור לאיזה מקצוע הם שייכים."),
+        h("li", {}, h("b", {}, "עוד ← החלטות ממתינות"), " – רק קבצים שלא ברור לאיזה מקצוע הם שייכים."),
         h("li", {}, h("b", {}, "מה השתנה"), " – מה המערכת למדה לאחרונה, לעיון בלבד."),
-        h("li", {}, h("b", {}, "מקורות והרשאות"), " – האם ה-AI מחובר, כמה חומר ממתין וכמה מהתקציב נוצל."))),
+        h("li", {}, h("b", {}, "מקורות והרשאות"), " – האם ה-AI מחובר, כמה חומר ממתין וכמה מהתקציב נוצל.")))),
     h("div", { class: "guide glass" }, icon("shield-check", 18),
       h("span", {}, h("b", {}, "פרטיות: "), "החומר נשמר מוצפן במחשב שלך. ל-AI נשלח רק טקסט שעבר סינון סודות, "
         + "בלי אימון על המידע שלך ובתקציב חודשי קבוע.")),

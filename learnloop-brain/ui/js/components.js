@@ -152,3 +152,25 @@ export function ghostButton(label, onclick) {
 export function pageHead(title, text) {
   return h("header", { class: "page-head" }, h("h1", {}, title), text ? h("p", {}, text) : null);
 }
+
+// A quiet heading that opens on a tap (2026-12-09, "קו נקי"): everything that is not the page's
+// main thing waits behind one of these. Remembers what is open while the app is open.
+const quietOpen = new Set();
+export function quietFold(key, iconName, title, note, build, startOpen = false) {
+  if (startOpen && !quietOpen.has(`seen:${key}`)) { quietOpen.add(`seen:${key}`); quietOpen.add(key); }
+  const body = h("div", { class: "sp-fold-body" });
+  const isOpen = quietOpen.has(key);
+  if (isOpen) body.append(build());
+  const head = h("button", { class: "sp-fold-head", type: "button", "aria-expanded": String(isOpen) },
+    iconName ? h("span", { class: "sp-fold-ic" }, icon(iconName, 18)) : null,
+    h("b", {}, title), note ? h("small", {}, note) : null, icon("chevron-down", 18));
+  const el = h("div", { class: `sp-fold quiet${isOpen ? " open" : ""}` }, head, body);
+  head.onclick = () => {
+    const open = !el.classList.contains("open");
+    if (open) { quietOpen.add(key); if (!body.childNodes.length) body.append(build()); } else quietOpen.delete(key);
+    el.classList.toggle("open", open);
+    head.setAttribute("aria-expanded", String(open));
+  };
+  return el;
+}
+export const quietFolds = (...folds) => h("div", { class: "sp-folds calm-folds" }, folds.filter(Boolean));

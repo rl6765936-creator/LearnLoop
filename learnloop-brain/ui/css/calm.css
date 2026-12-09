@@ -42,3 +42,14 @@
 .sp-play{display:flex;flex-direction:column;gap:14px}
 .sp-fold-body > .sp-card, .sp-fold-body .sp-play > section{box-shadow:none}
 .sp .sp-folds{margin-top:8px}
+
+/* ---- one calm column on every page (2026-12-09, "הכל קו נקי") ---- */
+#view > *{width:100%;max-width:1000px;margin-inline:auto}
+#view > .seg-tabs{width:auto;max-width:none;margin-inline:max(0px, calc((100% - 1000px) / 2)) 0}
+#view > .calm-home{max-width:820px}
+.page-head{margin-bottom:6px}
+.page-head p{max-width:620px}
+.sp-fold.quiet .sp-fold-body{padding:2px 18px 20px}
+.sp-fold.quiet .sp-fold-body .panel,.sp-fold.quiet .sp-fold-body .snap,.sp-fold.quiet .sp-fold-body .ach{
+  background:transparent;box-shadow:none;border:0;backdrop-filter:none;padding:0}
+.sp-fold.quiet .table-wrap{max-height:520px;overflow:auto;border-radius:14px}

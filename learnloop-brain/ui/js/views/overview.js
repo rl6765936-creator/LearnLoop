@@ -2,7 +2,7 @@
 // achievements and strengths. Display only: every number comes from data the app already loads.
 import { h } from "../dom.js";
 import { subjectTiles } from "./activities.js";
-import { bar, countStates, stateGlyph, emptyState, icon, iconTile, identityOf, mono, ORDER, sectionHead, stateBar, stateLegend,
+import { bar, countStates, stateGlyph, emptyState, icon, iconTile, identityOf, mono, ORDER, quietFold, quietFolds, sectionHead, stateBar, stateLegend,
   subjectVars, textLink } from "../components.js";
 import { percent, STATE_LABELS } from "../format.js";
 import { badges, stateTotals, subjectCard, weekBars, workHours } from "./home.js";
@@ -62,37 +62,38 @@ export function progressView(state, actions, extra = {}) {
   const counts = stateTotals(state);
   const total = ORDER.reduce((n, k) => n + counts[k], 0);
   const hours = workHours(state);
-  return page("התקדמות ושליטה", "איפה כל מקצוע עומד לפי ארבעת מצבי הידע. ההערכה מבוססת רק על התשובות שלך.",
+  return page("התקדמות", "איפה כל מקצוע עומד. ההערכה מבוססת רק על התשובות שלך.",
     weeklyCard(state, actions),
-    h("div", { class: "snap glass" },
-      sectionHead("מפת השליטה שלך", null, "h3", plural(total, "נושא", "נושאים")),
-      stateBar(counts, "big"), stateLegend(counts),
-      h("div", { class: "kpis", style: { marginTop: "16px", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))" } },
-        ORDER.map((k) => h("div", { class: "kpi" }, h("span", { class: "l" }, stateGlyph(k, 13), k === "new" ? "חדש · אין עדיין ראיות" : STATE_LABELS[k]),
-          h("span", { class: "num" }, String(counts[k])))),
-        h("div", { class: "kpi" }, h("span", { class: "l" }, icon("clock", 15), "זמן עבודה השבוע"),
-          h("span", { class: "num" }, hours === null ? "—" : String(hours), hours === null ? null : h("small", {}, " שע׳")))),
-      h("div", { class: "mast" }, h("div", { class: "l" }, h("span", {}, "ראיות למידה השבוע"), h("span", {}, `${extra.learningDays || 0} ימי למידה החודש`)),
-        weekBars(state))),
-    h("div", { class: "panel glass" }, sectionHead("לפי מקצוע", null, "h3"),
-      state.subjects.length ? state.subjects.map((s) => {
-        const id = identityOf(s.id, s.name);
-        const c = { understood: 0, learning: 0, reinforce: 0, new: 0, ...(s.states || countStates(s.topicsCache)) };
-        return h("button", { class: "prog-row", type: "button", style: subjectVars(id), onclick: () => actions.openSubject(s.id) },
-          mono(id, 40, "sm"), h("span", { class: "nm" }, h("b", {}, h("bdi", {}, s.name)), s.year ? h("small", {}, s.year) : null),
-          h("span", { class: "sb" }, stateBar(c)), h("span", { class: "pc" }, percent(s.mastery)));
-      }) : emptyState("עוד אין מקצועות", null, null, "layers", "pink")));
+    quietFolds(
+      quietFold("prog:subjects", "layers", "לפי מקצוע", plural(state.subjects.length, "מקצוע", "מקצועות"), () =>
+        h("div", { class: "panel" }, state.subjects.length ? state.subjects.map((s) => {
+          const id = identityOf(s.id, s.name);
+          const c = { understood: 0, learning: 0, reinforce: 0, new: 0, ...(s.states || countStates(s.topicsCache)) };
+          return h("button", { class: "prog-row", type: "button", style: subjectVars(id), onclick: () => actions.openSubject(s.id) },
+            mono(id, 40, "sm"), h("span", { class: "nm" }, h("b", {}, h("bdi", {}, s.name)), s.year ? h("small", {}, s.year) : null),
+            h("span", { class: "sb" }, stateBar(c)), h("span", { class: "pc" }, percent(s.mastery)));
+        }) : emptyState("עוד אין מקצועות", null, null, "layers", "pink"))),
+      quietFold("prog:map", "chart-no-axes-column", "מפת השליטה ומספרים", plural(total, "נושא", "נושאים"), () =>
+        h("div", { class: "snap" },
+          stateBar(counts, "big"), stateLegend(counts),
+          h("div", { class: "kpis", style: { marginTop: "16px", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))" } },
+            ORDER.map((k) => h("div", { class: "kpi" }, h("span", { class: "l" }, stateGlyph(k, 13), k === "new" ? "חדש · אין עדיין ראיות" : STATE_LABELS[k]),
+              h("span", { class: "num" }, String(counts[k])))),
+            h("div", { class: "kpi" }, h("span", { class: "l" }, icon("clock", 15), "זמן עבודה השבוע"),
+              h("span", { class: "num" }, hours === null ? "—" : String(hours), hours === null ? null : h("small", {}, " שע׳")))),
+          h("div", { class: "mast" }, h("div", { class: "l" }, h("span", {}, "ראיות למידה השבוע"), h("span", {}, `${extra.learningDays || 0} ימי למידה החודש`)),
+            weekBars(state))))));
 }
 
 // Achievements and strengths: badges from evidence and the strengths the server found
 export function achievementsView(state, actions, extra = {}) {
   const list = state.strengths || [];
-  return page("הישגים וחוזקות", "כל תג מגיע רק מהתשובות שלך: בחנים, נושאים שהובנו וימי למידה. בלי נקודות, ותג שהושג נשאר שלך.",
+  return page("הישגים", "כל תג מגיע רק מהתשובות שלך, ותג שהושג נשאר שלך.",
     badgeCollection(state.badgeData)
       || h("div", { class: "ach glass" }, sectionHead("הישגים", null, "h3"), badges(state, extra.learningDays || 0)),
-    h("div", { class: "ach glass" }, sectionHead("חוזקות לפי הראיות", null, "h3"),
-      list.length ? list.map((x) => h("div", { class: "str" },
+    quietFolds(quietFold("ach:str", "trending-up", "חוזקות לפי הראיות", list.length ? plural(list.length, "חוזקה", "חוזקות") : "", () =>
+      h("div", { class: "ach" }, list.length ? list.map((x) => h("div", { class: "str" },
         h("span", { class: "m" }, icon("trending-up", 16)), h("span", {}, x.text),
         h("span", { class: "v" }, x.average !== undefined && x.average !== null ? percent(x.average) : x.count ? `${x.count} ראיות` : "")))
-        : h("p", { class: "note" }, "חוזקות מופיעות כאן כשיש מספיק ראיות מהתשובות שלך – לא מחמאות אוטומטיות.")));
+        : h("p", { class: "note" }, "חוזקות מופיעות כאן כשיש מספיק ראיות מהתשובות שלך – לא מחמאות אוטומטיות.")))));
 }
