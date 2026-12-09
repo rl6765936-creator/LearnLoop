@@ -40,6 +40,12 @@ class IngestionService:
         except contracts.ContractError as e:
             return self._nack(f"contract: {e}")
         key = envelope["idempotency_key"]
+        from brain import own_files
+        if own_files.is_own((envelope.get("file") or {}).get("rel_path", ""), own_files.known_prefixes(self.repo)):
+            # LearnLoop's own program files are never study material (9.12.2026). Acknowledged,
+            # so the Collector stops resending, but nothing is stored.
+            return {"accepted": True, "duplicate": True, "ignored": "learnloop program file",
+                    "idempotency_key": key}
         if not self.repo.may_receive_from(envelope["source"]["source_id"]):
             return self._nack("source is not approved for transfer", key)
         if self.repo.already_applied(key) or any(e["idempotency_key"] == key for e in self.inbox):
