@@ -54,6 +54,7 @@ function Start-Hidden([string]$dir, [string]$arguments, [string]$log, [hashtable
     $psi.CreateNoWindow   = $true
     $psi.EnvironmentVariables["PYTHONPATH"]       = "src"
     $psi.EnvironmentVariables["PYTHONIOENCODING"] = "utf-8"
+    $psi.EnvironmentVariables["PYTHONUNBUFFERED"] = "1"   # the log shows progress/errors at once
     foreach ($k in $vars.Keys) { $psi.EnvironmentVariables[$k] = $vars[$k] }
     return [System.Diagnostics.Process]::Start($psi)
 }
@@ -78,6 +79,8 @@ try {
             Write-Log "Starting the brain."
             # Same setting as 1-start-brain.cmd (approved 26.11.2026)
             Start-Hidden $brain "-m brain.api.server --live --port $port" (Join-Path $logs "brain.log") @{ LEARNLOOP_ALLOW_NETWORK = "1" } | Out-Null
+        } else {
+            Write-Log "A brain process is already running but does not answer yet - waiting for it."
         }
         for ($i = 0; $i -lt 90 -and -not (Test-Brain); $i++) { Start-Sleep -Seconds 1 }
         if (-not (Test-Brain)) {

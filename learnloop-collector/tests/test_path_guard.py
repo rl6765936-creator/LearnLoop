@@ -111,5 +111,34 @@ class TestPathGuard(unittest.TestCase):
         self.assertFalse(self.guard().check("alias.txt").allowed)
 
 
+    # --- LearnLoop moved INTO the study folder (9.12.2026) ---
+    def test_learnloop_own_folder_inside_study_folder_is_blocked(self):
+        from collector.permissions import path_guard
+        own = self.root / "שנה ב" / "AI-HITL" / "LearnLoop"
+        for sub in ("learnloop-brain/local_data", "learnloop-collector/local_data/outbox"):
+            (own / sub).mkdir(parents=True)
+        (own / "learnloop-brain/local_data/learnloop.db").write_bytes(b"synthetic")
+        (own / "learnloop-collector/local_data/outbox/a.json").write_text("{}", encoding="utf-8")
+        (own.parent / "summary.txt").write_text("synthetic", encoding="utf-8")
+        saved = path_guard.OWN_PROGRAM_FOLDERS
+        path_guard.OWN_PROGRAM_FOLDERS = (own,)
+        try:
+            g = self.guard()
+            self.assertFalse(g.check(own).allowed)
+            self.assertFalse(g.check(own / "learnloop-brain/local_data/learnloop.db").allowed)
+            self.assertFalse(g.check(own / "learnloop-collector/local_data/outbox/a.json").allowed)
+            self.assertTrue(g.check(own.parent / "summary.txt").allowed)   # neighbours still collected
+            self.assertTrue(g.check("lecture1.txt").allowed)
+        finally:
+            path_guard.OWN_PROGRAM_FOLDERS = saved
+
+    def test_own_program_folder_detection(self):
+        from collector.permissions.path_guard import _own_program_folders
+        folders = _own_program_folders()
+        self.assertEqual(len(folders), 1)
+        self.assertTrue((folders[0] / "learnloop-collector").is_dir()
+                        or folders[0].name == "learnloop-collector")
+
+
 if __name__ == "__main__":
     unittest.main()

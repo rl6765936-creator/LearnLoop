@@ -8,15 +8,17 @@ Checks, in order (cheapest and safest first):
   2. Is collection paused?
   3. Is the approved folder still a real, unchanged folder?
   4. Does the path stay inside the approved folder (no "..", no other drive)?
-  5. Is it excluded (built-in rules + user rules)?  -> checked BEFORE reading
-  6. Does any part of the path go through a symbolic link / junction?
-  7. After resolving the real location, is it still inside? (defense in depth)
+  5. Is it inside LearnLoop's own program folder?   -> never study material
+  6. Is it excluded (built-in rules + user rules)?  -> checked BEFORE reading
+  7. Does any part of the path go through a symbolic link / junction?
+  8. After resolving the real location, is it still inside? (defense in depth)
 """
 
 from __future__ import annotations
 
 import fnmatch
 import os
+import sys
 from dataclasses import dataclass
 from pathlib import Path, PurePath
 
@@ -37,6 +39,29 @@ BUILTIN_EXCLUSIONS: tuple[str, ...] = (
     # Windows system files.
     "Thumbs.db", "desktop.ini",
 )
+
+
+def _own_program_folders() -> tuple[Path, ...]:
+    """LearnLoop's own folders (the program, its database, keys, logs and outbox).
+
+    They are never study material. This matters when the LearnLoop folder is moved INTO the
+    approved study folder: without this rule the Collector would collect its own outbox,
+    the brain's encrypted database and the provider settings, and send them to the brain.
+    The whole LearnLoop folder is skipped when it holds both learnloop-brain and
+    learnloop-collector; otherwise only the Collector's own folder.
+    """
+    if getattr(sys, "frozen", False):          # the packaged .exe (dist/learnloop-collector.exe)
+        collector_dir = Path(sys.executable).resolve().parent.parent
+    else:                                      # src/collector/permissions/path_guard.py
+        collector_dir = Path(__file__).resolve().parents[3]
+    whole = collector_dir.parent
+    if (whole / "learnloop-brain").is_dir() and (whole / "learnloop-collector").is_dir():
+        return (whole,)
+    return (collector_dir,)
+
+
+# Computed once; tests may replace it.
+OWN_PROGRAM_FOLDERS: tuple[Path, ...] = _own_program_folders()
 
 
 @dataclass(frozen=True)
@@ -126,6 +151,10 @@ class PathGuard:
         relative = PurePath(os.path.relpath(candidate, root))
         if relative == PurePath("."):
             relative = PurePath()
+
+        for own in OWN_PROGRAM_FOLDERS:
+            if is_inside(candidate, own):
+                return AccessDecision(False, "LearnLoop's own program folder (not study material)")
 
         rule = matching_exclusion(relative, BUILTIN_EXCLUSIONS + tuple(cfg.exclusions))
         if rule is not None:
