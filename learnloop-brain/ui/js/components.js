@@ -1,63 +1,94 @@
-// Shared visual building blocks. Every view uses these, so the same thing always looks the same.
+// Shared visual building blocks ("אור של זריחה"). Every view uses these, so the same thing always looks the same.
 import { h, s } from "./dom.js";
-import { identityFor, SHAPES } from "./identity.js";
+import { hash, identityFor, normalizeName } from "./identity.js";
 import { masteryLabel, STATE_LABELS } from "./format.js";
+import { icon } from "./icons.js";
+
+export { icon };
 
 let identities = new Map();
 export function setIdentities(map) { identities = map; }
-export function identityOf(id, name) { return identities.get(id) || identityFor(id, name); }
 
-// CSS variables that tint an element in the subject's colors (base, ink; tint is derived in CSS)
+// The six subject colors of the design system (pink/peach lead, butter/gold, sky/teal complement).
+export const SUBJECT_COLORS = {
+  gold: { from: "#FFD36E", to: "#F5BD55", ink: "#B07A14", tint: "rgba(255,225,138,.9)", glow: "rgba(245,189,85,.9)" },
+  pink: { from: "#F7A0B8", to: "#F07FA0", ink: "#C2577A", tint: "rgba(245,142,170,.75)", glow: "rgba(240,127,160,.9)" },
+  sky: { from: "#A9DDF3", to: "#7EC6E8", ink: "#3D86A8", tint: "rgba(145,210,239,.8)", glow: "rgba(126,198,232,.95)" },
+  teal: { from: "#8FDCD3", to: "#5FBFB5", ink: "#3E9C93", tint: "rgba(120,207,198,.8)", glow: "rgba(95,191,181,.95)" },
+  peach: { from: "#FFC2A6", to: "#FF9F7E", ink: "#B2603E", tint: "rgba(255,173,141,.8)", glow: "rgba(255,159,126,.9)" },
+  butter: { from: "#FFE9A6", to: "#FFD36E", ink: "#A0700F", tint: "rgba(255,225,138,.75)", glow: "rgba(255,211,110,.9)" },
+};
+const ROTATION = ["gold", "pink", "sky", "teal", "peach", "butter"];
+// Subjects named in the design (identity.js slots): Python, C#, AI, ... SQL
+const BY_SLOT = { 0: "gold", 1: "pink", 2: "teal", 5: "sky" };
+const MONO_BY_SLOT = { 0: "Py", 1: "C#", 2: "AI", 5: "SQL" };
+
+// Monogram: 2–3 Latin letters (or the first Hebrew letters) of the subject name
+export function monogram(name, slot) {
+  const n = normalizeName(name);
+  if (n.includes("backend")) return "BE";
+  if (n.includes("sql")) return "SQL";
+  if (n.startsWith("ai")) return "AI";
+  if (MONO_BY_SLOT[slot]) return MONO_BY_SLOT[slot];
+  const words = String(name || "").trim().split(/[\s\-_./]+/).filter(Boolean);
+  if (!words.length) return "?";
+  if (words.length > 1) return (words[0][0] + words[1][0]).toUpperCase();
+  const w = words[0];
+  return /^[A-Za-z]/.test(w) ? w[0].toUpperCase() + (w[1] || "").toLowerCase() : w.slice(0, 2);
+}
+
+// Identity = the stable slot from identity.js + one of the six design colors + a monogram
+export function identityOf(id, name) {
+  const base = identities.get(id) || identityFor(id, name);
+  const n = normalizeName(name);
+  const color = n.includes("backend") ? "peach" : n.includes("sql") ? "sky" : n.startsWith("ai") ? "teal"
+    : BY_SLOT[base.slot] || ROTATION[hash(String(id)) % ROTATION.length];
+  return { ...base, color, mono: monogram(name, base.slot) };
+}
+
+// CSS variables that tint an element in the subject's colors
 export function subjectVars(identity) {
-  return { "--s-base": identity.base, "--s-ink": identity.ink };
+  const c = SUBJECT_COLORS[identity.color] || SUBJECT_COLORS.gold;
+  return { "--s-from": c.from, "--s-to": c.to, "--s-ink": c.ink, "--s-tint": c.tint, "--s-glow": c.glow };
 }
 
-// The subject's signature: its shape, filled with its color, drawn in its ink
-export function emblem(identity, size = 32, extra = {}) {
-  const [body, detail] = SHAPES[identity.shape] || SHAPES.hexagon;
-  const w = size < 28 ? 2.4 : size < 56 ? 1.7 : 1.3;
-  return s("svg", { viewBox: "0 0 48 48", width: size, height: size, class: "emblem", "aria-hidden": "true",
-    style: subjectVars(identity), ...extra },
-    s("path", { d: body, class: "emblem-body", "stroke-width": w, "stroke-linejoin": "round" }),
-    s("path", { d: detail, class: "emblem-detail", "stroke-width": w * 0.75, "stroke-linejoin": "round", "stroke-linecap": "round" }));
+// Rounded monogram tile in the subject gradient (replaces the old geometric emblems)
+export function mono(identity, size = 52, cls = "") {
+  return h("span", { class: `mono ${cls}`.trim(), style: { ...subjectVars(identity), "--size": `${size}px` }, "aria-hidden": "true" }, identity.mono);
 }
-
-// A small square tile holding the emblem on the subject tint
-export function emblemTile(identity, size = 44, cls = "") {
-  return h("span", { class: `emblem-tile ${cls}`, style: { ...subjectVars(identity), "--tile": `${size}px` } },
-    emblem(identity, Math.round(size * 0.62)));
-}
+export const emblemTile = mono;
 
 // Knowledge-state glyph: shape + color, so the state never depends on color alone
 export function stateGlyph(state, size = 14) {
   const c = { cx: 8, cy: 8 };
   const parts = {
-    understood: [s("circle", { ...c, r: 6.5, class: "g-fill" })],
+    understood: [s("rect", { x: 1.5, y: 1.5, width: 13, height: 13, rx: 4, class: "g-fill" }), s("path", { d: "M5 8.2 7.2 10.4 11 6", class: "g-tick" })],
     learning: [s("circle", { ...c, r: 6, class: "g-line" }), s("path", { d: "M8 2 A6 6 0 0 0 8 14 Z", class: "g-fill" })],
-    reinforce: [s("circle", { ...c, r: 6, class: "g-line" }), s("circle", { ...c, r: 2.3, class: "g-fill" })],
-    new: [s("circle", { ...c, r: 6, class: "g-line g-dash" })],
+    reinforce: [s("circle", { ...c, r: 6, class: "g-line" }), s("circle", { ...c, r: 2.4, class: "g-fill" })],
+    new: [s("rect", { x: 2, y: 2, width: 12, height: 12, rx: 4, class: "g-line g-dash" })],
   }[state] || [s("circle", { ...c, r: 6, class: "g-line g-dash" })];
   return s("svg", { viewBox: "0 0 16 16", width: size, height: size, class: `glyph st-${state}`, "aria-hidden": "true" }, ...parts);
 }
 
-export function stateChip(state, assessment) {
-  return h("span", { class: `state-chip st-${state}` }, stateGlyph(state, 12), masteryLabel(state, assessment));
+export function stateChip(state, assessment, extra) {
+  return h("span", { class: `state-chip st-${state}` }, stateGlyph(state, 14), masteryLabel(state, assessment), extra ? ` · ${extra}` : "");
 }
 
-// Ribbon: one segment per topic (or per count), colored by state, in a fixed order
-const ORDER = ["understood", "learning", "reinforce", "new"];
-export function stateRibbon(counts, label) {
+// Stacked state bar + legend. 'new' is always "no evidence yet", never "not started".
+export const ORDER = ["understood", "learning", "reinforce", "new"];
+export const LEGEND_LABELS = { understood: "הובן", learning: "בלמידה", reinforce: "לחיזוק", new: "חדש · אין עדיין ראיות" };
+export function stateBar(counts, cls = "") {
   const total = ORDER.reduce((n, k) => n + (counts[k] || 0), 0);
-  if (!total) return h("div", { class: "ribbon empty", role: "img", "aria-label": "עדיין אין נושאים" });
-  return h("div", { class: "ribbon", role: "img", "aria-label": label || ribbonLabel(counts) },
-    ORDER.filter((k) => counts[k]).map((k) => h("span", { class: `seg st-${k}`, style: { "flex-grow": String(counts[k]) } })));
+  if (!total) return h("div", { class: `stackbar empty ${cls}`, role: "img", "aria-label": "עדיין אין נושאים" });
+  return h("div", { class: `stackbar ${cls}`, role: "img", "aria-label": ribbonLabel(counts) },
+    ORDER.filter((k) => counts[k]).map((k) => h("i", { class: `seg-${k}`, style: { flex: `${counts[k]} 1 0` } })));
 }
+export const stateRibbon = stateBar;
 export function ribbonLabel(counts) {
   return ORDER.filter((k) => counts[k]).map((k) => `${counts[k]} ${k === "new" ? "עדיין בלי ראיות" : STATE_LABELS[k]}`).join(", ");
 }
 export function stateLegend(counts) {
-  return h("div", { class: "legend" }, ORDER.map((k) => h("span", {}, stateGlyph(k, 12),
-    `${k === "new" ? "עדיין בלי ראיות" : STATE_LABELS[k]} ${counts[k] || 0}`)));
+  return h("div", { class: "legend" }, ORDER.map((k) => h("span", {}, h("i", { class: `dot-${k}` }), `${LEGEND_LABELS[k]} ${counts[k] || 0}`)));
 }
 export function countStates(topics) {
   const c = { understood: 0, learning: 0, reinforce: 0, new: 0 };
@@ -65,60 +96,39 @@ export function countStates(topics) {
   return c;
 }
 
-// Progress ring for an estimated mastery between 0 and 1 (null = not enough evidence)
-export function masteryRing(value, size = 72) {
-  const r = 30, circ = 2 * Math.PI * r;
-  const pct = value === null || value === undefined ? null : Math.round(value * 100);
-  const arc = s("circle", { cx: 36, cy: 36, r, class: "ring-value", "stroke-dasharray": `${circ.toFixed(1)} ${circ.toFixed(1)}`,
-    "stroke-dashoffset": circ.toFixed(1), transform: "rotate(-90 36 36)", "data-target": pct === null ? "" : String(circ * (1 - pct / 100)) });
-  return h("span", { class: "ring", role: "img", style: { "--size": `${size}px` },
-    "aria-label": pct === null ? "עוד אין מספיק ראיות לציון שליטה" : `שליטה משוערת ${pct} אחוז` },
-    s("svg", { viewBox: "0 0 72 72", width: size, height: size, "aria-hidden": "true" },
-      s("circle", { cx: 36, cy: 36, r, class: "ring-track" }), pct === null ? null : arc),
-    h("span", { class: "ring-label" }, pct === null ? "—" : `${pct}%`));
-}
-
+// Progress bar 0..1; colored by the subject (default) or by a knowledge state
 export function bar(value, cls = "") {
   const pct = Math.max(0, Math.min(100, Math.round((value || 0) * 100)));
-  return h("span", { class: `bar ${cls}`, role: "img", "aria-label": `${pct}%` },
-    h("span", { class: "bar-fill", "data-width": `${pct}%` }));
+  return h("span", { class: `bar ${cls}`.trim(), role: "img", "aria-label": `${pct}%` }, h("i", { "data-width": `${pct}%` }));
 }
 
-export function brandMark(size = 34) {
-  return s("svg", { viewBox: "0 0 44 28", width: size, height: Math.round(size * 28 / 44), class: "brand-mark", "aria-hidden": "true" },
-    s("ellipse", { cx: 15, cy: 14, rx: 12, ry: 11, class: "loop-gold" }),
-    s("ellipse", { cx: 29, cy: 14, rx: 12, ry: 11, class: "loop-ink" }));
+// Icon tile (44×44, color at 25–45%)
+export function iconTile(name, color = "pink", size) {
+  return h("span", { class: `ic ${color}`, style: size ? { width: `${size}px`, height: `${size}px` } : null }, icon(name));
 }
 
-// Stroke icons, one family (1.6 px, round joins)
-const ICONS = {
-  home: "M4 11 L12 4 L20 11 M6 10 V20 H18 V10",
-  decisions: "M5 12 L10 17 L19 7",
-  history: "M12 7 V12 L15 14 M4 12 A8 8 0 1 0 6.3 6.3 M4 4 V8 H8",
-  system: "M5 6 H19 V16 H5 Z M9 20 H15 M12 16 V20",
-  settings: "M4 7 H14 M18 7 H20 M4 17 H8 M12 17 H20 M14 5 V9 M8 15 V19",
-  spark: "M12 4 C12.6 9 15 11.4 20 12 C15 12.6 12.6 15 12 20 C11.4 15 9 12.6 4 12 C9 11.4 11.4 9 12 4 Z",
-  check: "M5 12 L10 17 L19 7",
-  close: "M6 6 L18 18 M18 6 L6 18",
-  edit: "M5 19 L9 18 L19 8 L16 5 L6 15 Z",
-  info: "M12 11 V17 M12 7 V8",
-};
-export function icon(name, size = 18) {
-  return s("svg", { viewBox: "0 0 24 24", width: size, height: size, class: "icon", "aria-hidden": "true" },
-    s("path", { d: ICONS[name] || ICONS.info }));
+export function brandMark(size = 40) {
+  return h("span", { class: "mark", style: { width: `${size}px`, height: `${size}px` } }, icon("refresh-ccw", 22));
 }
 
-export function emptyState(title, text, action) {
-  return h("div", { class: "empty" }, h("span", { class: "empty-mark" }, brandMark(40)),
-    h("p", { class: "empty-title" }, title), text ? h("p", { class: "muted" }, text) : null, action || null);
+// Empty state: line icon on a tinted tile, one sentence, an optional secondary button. No illustrations.
+export function emptyState(title, text, action, iconName = "sparkles", color = "peach") {
+  return h("div", { class: "empty" }, iconTile(iconName, color),
+    h("p", { class: "empty-title" }, title), text ? h("p", {}, text) : null, action || null);
 }
 
 export function skeleton(lines = 3) {
-  return h("div", { class: "card skeleton", "aria-busy": "true", "aria-label": "טוען" },
+  return h("div", { class: "glass card skeleton", "aria-busy": "true", "aria-label": "טוען" },
     Array.from({ length: lines }, (_, i) => h("span", { class: "sk-line", style: { width: `${90 - i * 18}%` } })));
 }
 
-// Section heading with an optional quiet action on the other side
-export function sectionHead(title, action, level = "h2") {
-  return h("div", { class: "section-head" }, h(level, {}, title), action || null);
+// Section header: title (+ quiet count) on the right, a text link on the left
+export function sectionHead(title, action, level = "h3", small) {
+  return h("div", { class: "sh" }, h(level, {}, title, small ? h("small", {}, small) : null), action || null);
+}
+export function textLink(label, onclick) {
+  return h("button", { class: "tlink", type: "button", onclick }, label, icon("chevron-left", 16));
+}
+export function primaryButton(label, onclick, arrow = true) {
+  return h("button", { class: "btn", type: "button", onclick }, label, arrow ? icon("arrow-left", 18) : null);
 }

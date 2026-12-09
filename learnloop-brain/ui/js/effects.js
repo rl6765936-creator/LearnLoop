@@ -3,7 +3,7 @@
 const reduced = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 const finePointer = () => window.matchMedia?.("(hover: hover) and (pointer: fine)").matches;
 
-// ---------- gold sparkle trail: one fixed canvas, never intercepts clicks ----------
+// ---------- pink-and-gold sparkle trail: one fixed canvas, never intercepts clicks ----------
 export function startSparkles() {
   if (reduced() || !finePointer()) return () => {};
   const canvas = document.createElement("canvas");
@@ -41,7 +41,7 @@ export function startSparkles() {
     if (parts.length > 34) parts.shift();
     parts.push({ x: x + (Math.random() - 0.5) * 8, y: y + (Math.random() - 0.5) * 8, vx: (Math.random() - 0.5) * 0.3,
       vy: 0.12 + Math.random() * 0.3, s: 1.8 + Math.random() * 2.2, t: 0, life: 600 + Math.random() * 400,
-      c: Math.random() < 0.6 ? "201,166,106" : "226,200,150" });
+      c: Math.random() < 0.6 ? "245,142,170" : "245,189,85" });
     if (!raf) { prev = performance.now(); raf = requestAnimationFrame(step); }
   };
   fit();
