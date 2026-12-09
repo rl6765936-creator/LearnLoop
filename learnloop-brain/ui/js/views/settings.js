@@ -2,8 +2,8 @@ import { h } from "../dom.js";
 
 export function settingsView(state) {
   return h("section", {},
-    h("h1", {}, "הגדרות והנחות"),
-    h("p", { class: "muted" }, "ערכים שמסומנים ASSUMPTION הם ברירות מחדל זמניות – לא החלטות מוצר."),
+    h("header", { class: "page-head" }, h("h1", {}, "הגדרות והנחות"),
+      h("p", {}, "ערכים שמסומנים ASSUMPTION הם ברירות מחדל זמניות – לא החלטות מוצר.")),
     h("div", { class: "card" }, h("div", { class: "table-wrap" }, h("table", {},
       h("tr", {}, h("th", {}, "הגדרה"), h("th", {}, "ערך"), h("th", {}, "סטטוס"), h("th", {}, "למה")),
       state.settings.map((s) => h("tr", {},

@@ -420,6 +420,13 @@ def transfer_to_brain(quiet: bool = False) -> int:
     if "live_pending" in report and not quiet:
         print(f"Queues: live {report['live_pending']}, backfill {report['backfill_pending']}; "
               f"{report['backfill_deferred']} backfill part(s) wait for a later day (daily limit).")
+    from collector.sources.web_uploads import collect
+    try:
+        web = collect(transport)
+    except Exception:                       # the brain may be older or down; uploads wait for next time
+        web = {"sent": 0, "refused": 0}
+    if web["sent"] or web["refused"]:
+        print(f"Files from the website: {web['sent']} sent, {web['refused']} not sent (check failed).")
     from collector.sources.activity_transfer import send_days
     from collector.sources.git_transfer import send_commits
     git = send_commits(transport)
@@ -506,7 +513,9 @@ def progress_command() -> None:
         print(f"  {r['queue']:9} {shown(name):35} {r['done']:>5}/{r['files']:<5} done   [{r['study_status']}]")
     print(f"Backfill: {p['backfill_done']}/{p['backfill_files']} files ({p['backfill_percent']}%) – "
           f"daily limit {p['daily_limit_chars']:,} characters; used today: {p['budget_today'].get('chars', 0):,}")
-    print("Nothing is transferred until real transfer is approved (decision Q-D).")
+    config = load_config().config
+    print("Transfer to the local brain: " + ("on" if config.transfer_allowed() else
+          "off – run: transfer-permission on"))
 
 
 def inventory_command(save: bool) -> None:

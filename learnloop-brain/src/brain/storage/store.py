@@ -131,7 +131,19 @@ class Store:
                          ("activity", base64.b64encode(E("meta", "activity", "value",
                                                          getattr(app, "activity_days", {}))).decode("ascii")),
                          ("app_links", base64.b64encode(E("meta", "app_links", "value",
-                                                          getattr(app, "app_links", {}))).decode("ascii"))):
+                                                          getattr(app, "app_links", {}))).decode("ascii")),
+                         # subject -> the user's folder (decision 2026-11-27); folder names are personal
+                         ("subject_folders", base64.b64encode(E("meta", "subject_folders", "value",
+                                                                repo.subject_folders)).decode("ascii")),
+                         ("enrichment", base64.b64encode(E("meta", "enrichment", "value",
+                                                           getattr(app, "enrichment", {}))).decode("ascii")),
+                         ("upload_routes", base64.b64encode(E("meta", "upload_routes", "value",
+                                                              repo.upload_routes)).decode("ascii")),
+                         ("upload_queue", base64.b64encode(E("meta", "upload_queue", "value",
+                                                             getattr(app, "upload_queue", {}))).decode("ascii")),
+                         ("upload_results", base64.b64encode(E("meta", "upload_results", "value",
+                                                               getattr(app, "upload_results", []))).decode("ascii")),
+                         ("flags", json.dumps(getattr(app, "flags", {})))):
                 db.execute("INSERT INTO meta VALUES (?, ?)", (k, v))
 
     # ------------------------------------------------------------ load
@@ -195,6 +207,14 @@ class Store:
             app.activity_days = D("meta", "activity", "value", base64.b64decode(meta["activity"]))
         if meta.get("app_links"):
             app.app_links = D("meta", "app_links", "value", base64.b64decode(meta["app_links"]))
+        if meta.get("subject_folders"):
+            repo.subject_folders = D("meta", "subject_folders", "value", base64.b64decode(meta["subject_folders"]))
+        if meta.get("enrichment"):
+            app.enrichment = D("meta", "enrichment", "value", base64.b64decode(meta["enrichment"]))
+        app.flags = json.loads(meta.get("flags", "{}"))
+        for key, target in (("upload_routes", repo), ("upload_queue", app), ("upload_results", app)):
+            if meta.get(key):
+                setattr(target, key, D("meta", key, "value", base64.b64decode(meta[key])))
         app.ingestion.inbox = [D("inbox", k, "data", data)
                                for k, _p, data in q("SELECT * FROM inbox ORDER BY position")]
         return True

@@ -22,6 +22,7 @@ from brain.api.routes import handle
 
 UI_DIR = Path(__file__).resolve().parents[3] / "ui"
 MAX_BODY = 256 * 1024
+MAX_UPLOAD_BODY = 21 * 1024 * 1024    # one file from the website (15 MB, base64 + JSON)
 ALLOWED_HOSTS = {"127.0.0.1", "localhost"}
 
 
@@ -70,7 +71,7 @@ def make_handler(app, lock: Lock | None = None, ingest_token: str | None = None)
             length = int(self.headers.get("Content-Length") or 0)
             if self.path.startswith("/api/ingest"):
                 return self._ingest(length)
-            if length > MAX_BODY:
+            if length > (MAX_UPLOAD_BODY if self.path == "/api/uploads" else MAX_BODY):
                 return self._send(413, {"error": "too large"})
             try:
                 body = json.loads(self.rfile.read(length) or b"{}")
@@ -104,6 +105,15 @@ def make_handler(app, lock: Lock | None = None, ingest_token: str | None = None)
                     return self._send(200, ack)
                 if self.path == "/api/ingest/revoke":
                     app.revoke_from_collector(str(body.get("source_id", "")))
+                    app.commit()
+                    return self._send(200, {"ok": True})
+                if self.path == "/api/ingest/uploads":
+                    from brain import uploads
+                    return self._send(200, {"uploads": uploads.for_collector(app)})
+                if self.path == "/api/ingest/uploads/done":
+                    from brain import uploads
+                    uploads.collector_done(app, str(body.get("id", "")), str(body.get("status", "")),
+                                           str(body.get("message", "")))
                     app.commit()
                     return self._send(200, {"ok": True})
                 if self.path == "/api/ingest/classifications":

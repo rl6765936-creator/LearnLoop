@@ -95,10 +95,10 @@ class TransferClient:
         for rel, known in list(files.items()):
             if rel not in current and known["grant"] == grant:
                 live.append((None, removal_envelope(rel, known["sha"], src, grant)))
-        # Live material first and never limited by the backfill budget; backfill folder by
-        # folder (collection, then path), within the daily budget (decision 2026-11-24).
-        backfill.sort(key=lambda w: (w[1]["context"]["collection"], w[1]["file"]["rel_path"],
-                                     w[1]["chunks"][0]["index"] if w[1]["chunks"] else 0))
+        # Live material first and never limited by the backfill budget (decision 2026-11-24).
+        # Backfill order (decision 2026-11-27): what she studies NOW first (active), then the rest;
+        # inside that, one file from each subject folder in turn, so every subject appears early.
+        backfill.sort(key=_backfill_key(backfill))
         budget = state.setdefault("backfill", {"day": None, "chars": 0})
         if budget.get("day") != self.today():
             budget.update(day=self.today(), chars=0)
@@ -142,3 +142,27 @@ class TransferClient:
         if hasattr(self.transport, "would_send"):
             report["would_send"] = self.transport.would_send
         return report
+
+
+_STATUS_RANK = {"active": 0, "unknown": 1, "not_studied": 1, "completed": 2}
+
+
+def _backfill_key(items):
+    """Sort key: (active first, round-robin over subject folders, path, part)."""
+    turn, seen = {}, {}
+    for _e, env in sorted(items, key=lambda w: (w[1]["file"]["rel_path"],
+                                                w[1]["chunks"][0]["index"] if w[1]["chunks"] else 0)):
+        rel = env["file"]["rel_path"]
+        if rel in turn:
+            continue
+        parts = rel.replace("\\", "/").split("/")
+        folder = "/".join(parts[:2]) if len(parts) > 2 else parts[0] if len(parts) > 1 else ""
+        turn[rel] = seen.get(folder, 0)
+        seen[folder] = turn[rel] + 1
+
+    def key(w):
+        env = w[1]
+        rel = env["file"]["rel_path"]
+        return (_STATUS_RANK.get(env["context"].get("study_status"), 1), turn.get(rel, 0), rel,
+                env["chunks"][0]["index"] if env["chunks"] else 0)
+    return key

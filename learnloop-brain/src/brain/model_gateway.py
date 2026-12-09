@@ -93,6 +93,10 @@ def fake_activity(spec: dict) -> dict:
         result["summary_text"] = f"Short summary of {topic} (synthetic)."
     if kind == "project":
         result["code"] = "numbers = [3, 1, 2]\nnumbers.sort()\nprint(numbers[0])"
+        if spec.get("mini_project"):
+            result["code_parts"] = [{"title": "רשימה", "code": "numbers = [3, 1, 2]", "explanation": "יוצרים רשימה."},
+                                    {"title": "מיון והדפסה", "code": "numbers.sort()\nprint(numbers[0])",
+                                     "explanation": "ממיינים ומדפיסים את הקטן ביותר."}]
     return result
 
 
@@ -130,6 +134,16 @@ def _fake_activity_he(spec: dict) -> dict:
     return en
 
 
+def fake_enrichment(spec: dict) -> dict:
+    """Deterministic enrichment for tests (synthetic)."""
+    base = spec.get("focus") or spec.get("subject") or "כללי"
+    shown = set(spec.get("already_shown", []))
+    items = [{"title": f"{base}: מושג {i}", "explanation": "הסבר קצר לדוגמה.",
+              "question": {"prompt": "מה נכון?", "options": ["א", "ב"], "answer_index": 0, "why": "כי א."}}
+             for i in range(1, 10) if f"{base}: מושג {i}" not in shown]
+    return {"items": items[: spec.get("max_items", 3)]}
+
+
 def fake_grade(item: dict, answer: str, language: str = "en") -> dict:
     """Deterministic: share of reference-answer words found in the answer."""
     ref = {w for w in item.get("reference_answer", "").lower().split() if len(w) > 2}
@@ -159,6 +173,10 @@ class FakeModel:
     def generate_activity(self, spec: dict) -> dict:
         self.calls.append({"generate_activity": spec["type"]})
         return self.activity(spec)
+
+    def enrich(self, spec: dict) -> dict:
+        self.calls.append({"enrich": spec.get("scope")})
+        return fake_enrichment(spec)
 
     def grade_answer(self, item: dict, answer: str, language: str = "en") -> dict:
         self.calls.append({"grade_answer": item["id"]})

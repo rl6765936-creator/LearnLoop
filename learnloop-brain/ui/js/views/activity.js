@@ -1,5 +1,5 @@
 import { h } from "../dom.js";
-import { bar, emblemTile, emptyState, icon, identityOf, stateGlyph } from "../components.js";
+import { bar, emblemTile, emptyState, icon, identityOf, star, starBurst, stateGlyph } from "../components.js";
 import { feedbackClass, percent, stateLabel, TYPE_LABELS } from "../format.js";
 
 function itemInput(item, onAnswer) {
@@ -28,14 +28,24 @@ function subjectTile(state) {
   return sub ? emblemTile(identityOf(sub.id, sub.name), 52) : null;
 }
 
+// Mini project (27.11): one clear explanation per part of the code, opened with a button.
+function codeExplained(parts) {
+  return h("details", { class: "more code-explained" },
+    h("summary", {}, "📖 הסבר ברור על כל חלק בקוד"),
+    h("div", { class: "inner" }, parts.map((p, i) => h("section", { class: "code-part" },
+      h("h4", {}, `${i + 1}. `, h("bdi", {}, p.title)),
+      h("pre", { class: "code" }, p.code),
+      h("p", {}, p.explanation)))));
+}
+
 export function activityView(state, actions) {
   const a = state.activity;
   if (state.result) {
     const r = state.result;
     return h("section", {},
-      h("div", { class: "card next-card" },
-        h("div", { class: "result-mark", "data-glow": "" }, subjectTile(state) || h("span", { class: "emblem-tile" }, icon("spark", 26))),
-        h("h1", {}, "סיום"),
+      h("div", { class: "card" },
+        h("div", { class: "result-mark", "data-glow": "" }, subjectTile(state) || h("span", { class: "emblem-tile" }, star(26)), starBurst()),
+        h("h1", {}, "סיימת את הפעילות"),
         h("p", {}, `ענית על ${r.answered} מתוך ${r.total}. ממוצע: ${percent(r.average)}`),
         r.mastery_changes.map((c) => h("div", { class: "stack", style: { gap: "2px" } },
           h("div", { class: "change" }, "עדכון הערכה:",
@@ -43,7 +53,7 @@ export function activityView(state, actions) {
             h("span", { class: `state-chip st-${c.after.state}` }, stateGlyph(c.after.state, 12), stateLabel(c.after.state))),
           h("span", { class: "muted small" }, c.reason))),
         r.next ? h("p", {}, h("strong", {}, "הצעד הבא: "), r.next.reason) : null,
-        h("div", { class: "row actions" },
+        h("div", { class: "row" },
           r.next ? h("button", { class: "btn", onclick: () => actions.startRecommended(r.next) }, "להמשיך") : null,
           h("button", { class: "btn ghost", onclick: () => actions.go("home") }, "חזרה"))));
   }
@@ -52,13 +62,14 @@ export function activityView(state, actions) {
   const answered = a.items.filter((it) => state.feedback[it.id] || it.answered).length;
   return h("section", {},
     h("header", { class: "activity-head" },
-      h("div", { class: "row" }, subjectTile(state), h("span", { class: "eyebrow" }, TYPE_LABELS[a.type] || a.type)),
+      h("div", { class: "row" }, subjectTile(state), h("span", { class: "eyebrow" }, star(14), TYPE_LABELS[a.type] || a.type)),
       h("h1", {}, h("bdi", {}, a.title)),
       h("div", { class: "progress-line", "data-key": `activity:${a.id}` },
         bar(a.items.length ? answered / a.items.length : 0), `${answered} מתוך ${a.items.length}`)),
     a.summary_text ? h("div", { class: "card quiet" }, h("p", {}, a.summary_text)) : null,
     a.code ? h("div", { class: "card" }, h("p", { class: "muted small" }, "הקוד נוצר על ידי AI – לא נחשב כקוד שכתבת."),
-      h("pre", { class: "code" }, a.code)) : null,
+      h("pre", { class: "code" }, a.code),
+      a.code_parts ? codeExplained(a.code_parts) : null) : null,
     h("div", { class: "card" },
       a.items.map((item) => {
         const fb = state.feedback[item.id];

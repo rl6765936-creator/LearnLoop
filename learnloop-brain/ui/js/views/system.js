@@ -12,10 +12,11 @@ function money(v) { return v === null || v === undefined ? "—" : `$${Number(v)
 // System state: AI + budget, queue, ActivityWatch time and questions, manual uploads.
 export function systemView(state, actions) {
   const s = state.system;
-  if (!s) return h("section", {}, h("h1", {}, "מצב המערכת"), skeleton(3));
+  if (!s) return h("section", {}, h("header", { class: "page-head" }, h("h1", {}, "מצב המערכת")), skeleton(3));
   const b = s.ai.budget;
   return h("section", {},
-    h("h1", {}, "מצב המערכת"),
+    h("header", { class: "page-head" }, h("h1", {}, "מצב המערכת"),
+      h("p", {}, "מה המערכת עושה עכשיו: ספק ה-AI, התור, זמן עבודה והעלאות ידניות.")),
     h("div", { class: "card" },
       h("h2", {}, h("bdi", {}, "AI")),
       s.ai.state === "held"

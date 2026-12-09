@@ -34,5 +34,11 @@ export const api = {
   settings: () => call("GET", "/api/settings"),
   log: () => call("GET", "/api/log"),
   system: () => call("GET", "/api/system"),
+  uploads: () => call("GET", "/api/uploads"),
+  uploadFile: (name, data_b64, choice) => call("POST", "/api/uploads", { name, data_b64, ...choice }),
+  addTopic: (name, choice) => call("POST", "/api/topics", { name, ...choice }),
+  enrichment: () => call("GET", "/api/enrichment"),
+  enrichGeneral: (focus) => call("POST", "/api/enrichment/general", focus ? { focus } : {}),
+  likeEnrichment: (title) => call("POST", "/api/enrichment/like", { title }),
   answerActivity: (app, answer) => call("POST", "/api/activity/questions", { app, answer }),
 };

@@ -53,7 +53,7 @@ DEFAULT_ALLOWED = {"openai": ["gpt-6-luna", "gpt-6.1-terra"]}
 DEFAULT_PRICES = {"gpt-6-luna": {"input_per_mtok": 0.10, "output_per_mtok": 0.50},
                   "gpt-6.1-terra": {"input_per_mtok": 1.00, "output_per_mtok": 5.00},
                   "gemini-3.1-flash-lite": {"input_per_mtok": 0.25, "output_per_mtok": 1.50}}
-TASKS = ("analyze", "generate_activity", "grade_answer")
+TASKS = ("analyze", "generate_activity", "grade_answer", "enrich")
 _KEY_LIKE = ("sk-", "sk_", "AIza", "ant-api", "Bearer ", "AQ.")
 _KEY_PATTERN = __import__("re").compile(r"(sk-[A-Za-z0-9_-]{8,}|sk_[A-Za-z0-9]{8,}|AIza[0-9A-Za-z_-]{10,}|"
                                          r"AQ\.[A-Za-z0-9_-]{10,}|ant-api[0-9A-Za-z_-]*|Bearer\s+\S+)")

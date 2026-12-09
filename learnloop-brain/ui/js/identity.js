@@ -1,5 +1,5 @@
 // Subject visual identity: a color, a geometric shape, a light tint and a dark ink per subject.
-// Decision 25.11.2026: computed in the UI only, deterministically, from the subject's stable id.
+// Decision 25.11.2026 (palettes updated 27.11.2026): computed in the UI only, deterministically, from the subject's stable id.
 // No database or server change. Pure functions – tested in ui/tests.
 //
 // How it works:
@@ -12,39 +12,43 @@
 //  4. More than 16 subjects: colors repeat, but the shape comes from a second hash, so the pair stays
 //     distinguishable.
 
+// Each subject palette has five tones: l1 (lightest background), l2 (soft), mid (the subject color,
+// also the emblem fill), strong (progress, accents) and ink (text on light tones, 5:1 and more).
+// Direction 27.11.2026 "A world of learning": the first five follow the approved brief.
+const P = (key, shape, l1, l2, mid, strong, ink) => ({ key, shape, l1, l2, mid, strong, ink, base: mid });
 export const PALETTE = [
-  { key: "sage", base: "#A8CFC4", ink: "#3F6E62", shape: "hexagon" },
-  { key: "lavender", base: "#BDB0DE", ink: "#5A4C8A", shape: "diamond" },
-  { key: "champagne", base: "#D6B779", ink: "#7D6030", shape: "star" },
-  { key: "powder", base: "#AFC7E3", ink: "#3E5F86", shape: "cube" },
-  { key: "pistachio", base: "#C3D6A5", ink: "#566B34", shape: "circle" },
-  { key: "mist", base: "#A7C9D5", ink: "#356575", shape: "cylinder" },
-  { key: "coral", base: "#E9AFA6", ink: "#9A4A3E", shape: "triangle" },
-  { key: "butter", base: "#E8D18E", ink: "#7A6420", shape: "split" },
-  { key: "aqua", base: "#9FCEDB", ink: "#2F6B7A", shape: "orbit" },
-  { key: "plum", base: "#B6A6C9", ink: "#5E4D74", shape: "layers" },
+  P("lavender", "hexagon", "#F5F1FE", "#E4DAFB", "#B9A3F0", "#7B5CD6", "#4E35A3"),   // Python
+  P("sky", "diamond", "#EAF7FB", "#C6EBF4", "#5CC3DD", "#1A8FB5", "#0E5A78"),        // C#
+  P("coral", "orbit", "#FFF1EC", "#FFD9CC", "#FF9E85", "#F0705A", "#B23A26"),        // AI / AI agents
+  P("mint", "triangle", "#ECF9F2", "#C8EEDB", "#5ACB9C", "#1FA374", "#11694B"),      // Algorithms
+  P("apricot", "cylinder", "#FFF5E8", "#FFE0B8", "#FFB561", "#F08A1C", "#A3520B"),   // Databases / SQL
+  P("cornflower", "cube", "#F1F6FD", "#D3E1F8", "#87ABE8", "#2F66C6", "#183B77"),    // Data structures
+  P("teal", "arch", "#F1FDFC", "#D3F8F5", "#87E8E0", "#2FC6BA", "#18776F"),          // Web development
+  P("lemon", "split", "#FDFBF1", "#F8F1D3", "#E8D587", "#C6A82F", "#776418"),        // JavaScript
+  P("orchid", "pentagon", "#FCF1FD", "#F5D3F8", "#E087E8", "#BA2FC6", "#6F1877"),    // React
+  P("indigo", "layers", "#F1F3FD", "#D3D8F8", "#8794E8", "#2F43C6", "#182577"),      // Software architecture
+  P("lime", "circle", "#F7FDF1", "#E6F8D3", "#B8E887", "#7AC62F", "#477718"),        // NumPy / data science
   // extended pool for subjects discovered later
-  { key: "apricot", base: "#EBC09B", ink: "#8A5A2E", shape: "pentagon" },
-  { key: "fig", base: "#CBA9B5", ink: "#7A4A5C", shape: "octagon" },
-  { key: "olive", base: "#C8C9A0", ink: "#5C5E32", shape: "square" },
-  { key: "slate", base: "#A9AFCC", ink: "#4A5280", shape: "arch" },
-  { key: "clay", base: "#D9B8A8", ink: "#87503E", shape: "drop" },
-  { key: "celadon", base: "#B8D3B0", ink: "#4C6B44", shape: "cross" },
+  P("berry", "square", "#FDF1F7", "#F8D3E6", "#E887B8", "#C62F7A", "#771847"),
+  P("green", "octagon", "#F1FDF4", "#D3F8DC", "#87E89F", "#2FC654", "#187730"),
+  P("olive", "cross", "#FDFDF1", "#F7F8D3", "#E5E887", "#C1C62F", "#737718"),
+  P("cyan", "drop", "#F1FCFD", "#D3F3F8", "#87DBE8", "#2FB2C6", "#186A77"),
 ];
-const FIRST_EXTENDED = 10;
+const FIRST_EXTENDED = 11;
 
 // Names (lower case, spaces and punctuation removed) of the subjects in the approved initial mapping.
 const KNOWN = [
   ["python"],
   ["c#", "csharp", "c sharp", "סישארפ"],
-  ["ai", "artificialintelligence", "בינהמלאכותית", "machinelearning", "למידתמכונה"],
+  ["ai", "artificialintelligence", "בינהמלאכותית", "aiagents", "agents", "סוכניai", "סוכנים", "machinelearning", "למידתמכונה"],
+  ["algorithms", "algorithm", "אלגוריתמים", "אלגוריתמיקה"],
+  ["sql", "databases", "database", "מסדינתונים", "בסיסינתונים", "sqlומסדינתונים"],
   ["datastructures", "מבנינתונים"],
-  ["numpy", "datascience", "מדעיהנתונים", "numpyומדעיהנתונים"],
-  ["sql", "databases", "מסדינתונים", "sqlומסדינתונים"],
   ["web", "webdevelopment", "פיתוחweb", "פיתוחאתרים", "html", "css"],
   ["javascript", "js"],
   ["react"],
   ["softwarearchitecture", "ארכיטקטורתתוכנה", "architecture"],
+  ["numpy", "datascience", "מדעיהנתונים", "numpyומדעיהנתונים"],
 ];
 
 export function normalizeName(name) {
@@ -73,7 +77,7 @@ function idOrder(a, b) {                           // subj_2 before subj_10
 function make(slot, id, repeat) {
   const p = PALETTE[slot];
   const shape = repeat ? SHAPE_NAMES[hash(`shape:${id}`) % SHAPE_NAMES.length] : p.shape;
-  return { slot, key: p.key, base: p.base, ink: p.ink, shape };
+  return { slot, key: p.key, base: p.mid, l1: p.l1, l2: p.l2, mid: p.mid, strong: p.strong, ink: p.ink, shape };
 }
 
 // subjects: [{id, name}] -> Map(id -> identity). Same input set always gives the same result.
@@ -123,4 +127,4 @@ export const SHAPES = {
   drop: ["M24 4 C32 16 40 24 40 31 A16 16 0 0 1 8 31 C8 24 16 16 24 4 Z", "M24 22 C28 27 31 30 31 33 A7 7 0 0 1 17 33 C17 30 20 27 24 22 Z"],
   cross: ["M18 5 H30 V18 H43 V30 H30 V43 H18 V30 H5 V18 H18 Z", "M24 14 V34 M14 24 H34"],
 };
-const SHAPE_NAMES = Object.keys(SHAPES);
+const SHAPE_NAMES = Object.keys(SHAPES).filter((k) => k !== "star");   // the star means "understood"
