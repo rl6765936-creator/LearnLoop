@@ -293,8 +293,9 @@ def _generate(app, subject_id: str, topics: list, per_topic: int) -> list[dict]:
                     "max_items": len(group), "language": app.lang, "comprehensive": True, "round": round_no + 1,
                     "previous_prompts": sorted(seen_prompts)[:40],
                     "context": [c.text[:500] for x in group for c in svc._topic_chunks(x)][:3]}
-            content = app.activities.model.generate_activity(spec)
-            contracts.validate(contracts.ACTIVITY, content)
+            from brain.code_check import ensure_code          # a question about code shows that code
+            content = ensure_code(app.activities.model.generate_activity, spec,
+                                  lambda c: contracts.validate(contracts.ACTIVITY, c))
             for item in content["items"]:
                 if item["kind"] == "multiple_choice" and item["answer_index"] >= len(item["options"]):
                     continue

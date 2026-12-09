@@ -268,8 +268,7 @@ class ActivityService:
                 last = max(prev, key=lambda a: a.finished_at or "")
                 spec["previous_project"] = {"title": last.content["title"],
                                             "code": (last.content.get("code") or "")[:2000]}
-        content = self.model.generate_activity(spec)
-        contracts.validate(contracts.ACTIVITY, content)
+        content = self._generate(spec)
         content["items"] = content["items"][: spec["max_items"]]
         for item in content["items"]:
             if item["kind"] == "multiple_choice" and item["answer_index"] >= len(item["options"]):
@@ -281,6 +280,14 @@ class ActivityService:
                          {"type": activity_type, "purpose": purpose, "topic_ids": list(topic_ids)},
                          msg("h.activity_created", type_key=activity_type), "autonomous")
         return activity
+
+    def _generate(self, spec: dict) -> dict:
+        """Generate + validate; a question about code must show that code (code_check.py)."""
+        from brain.code_check import ensure_code
+        content = ensure_code(self.model.generate_activity, spec, lambda c: contracts.validate(contracts.ACTIVITY, c))
+        if not content.get("items"):
+            raise ActivityError("לא הצלחתי לכתוב שאלות ברורות עם הקוד שלהן. אפשר לנסות שוב.")
+        return content
 
     def regenerate(self, activity_id: str, mode: str) -> dict:
         """Side chat (2026-12): "replace the questions" / "the questions are unclear". The questions she
@@ -303,8 +310,7 @@ class ActivityService:
             spec["mini_project"] = True
         if a.content.get("code"):
             spec["code"] = a.content["code"][:4000]
-        content = self.model.generate_activity(spec)
-        contracts.validate(contracts.ACTIVITY, content)
+        content = self._generate(spec)
         new_items, used = [], {it["id"] for it in answered}
         for item in content["items"][: len(open_items)]:
             if item["kind"] == "multiple_choice" and item["answer_index"] >= len(item["options"]):
@@ -432,7 +438,7 @@ class ActivityService:
         """What the user sees: never the correct answers."""
         items = []
         for item in a.content["items"]:
-            shown = {k: item[k] for k in ("id", "kind", "prompt", "options") if k in item}
+            shown = {k: item[k] for k in ("id", "kind", "prompt", "options", "code") if k in item}
             if item["kind"] == "match":
                 shown["left"] = [x for x, _ in item["pairs"]]
                 shown["right"] = sorted(y for _, y in item["pairs"])

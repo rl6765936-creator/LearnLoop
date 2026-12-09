@@ -108,6 +108,10 @@
           "topic": {
             "type": "string",
             "maxLength": 120
+          },
+          "code": {
+            "type": "string",
+            "maxLength": 4000
           }
         },
         "allOf": [

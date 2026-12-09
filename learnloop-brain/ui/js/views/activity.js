@@ -29,6 +29,13 @@ export function codeBlock(code) {
   return h("div", { class: "code" }, out);
 }
 
+// The question text; a fenced ``` block inside it is shown as real code (2026-12-09)
+function promptWithCode(prompt) {
+  const parts = String(prompt).split(/```[A-Za-z#+]*\n?([\s\S]*?)```/);
+  if (parts.length === 1) return h("h2", {}, prompt);
+  return parts.map((p, i) => (i % 2 ? h("div", { class: "q-code" }, codeBlock(p.replace(/\n$/, ""))) : p.trim() ? h("h2", {}, p.trim()) : null));
+}
+
 // Mini project: one clear explanation per part of the code, opened with a button
 function codeExplained(parts) {
   return h("details", { class: "code-explained" },
@@ -78,7 +85,8 @@ function questionCard(state, actions, a, current, index) {
   const pillColors = { sky: ["rgba(145,210,239,.3)", "#3D86A8"], teal: ["rgba(120,207,198,.28)", "#3E9C93"], butter: ["rgba(255,225,138,.5)", "#9A6A10"] }[color];
   return h("div", { class: "qcard glass" },
     h("div", { class: "qn" }, `שאלה ${index + 1}`, h("span", { class: "pill", style: { background: pillColors[0], color: pillColors[1] } }, kind)),
-    h("h2", {}, current.prompt),
+    promptWithCode(current.prompt),
+    current.code ? h("div", { class: "q-code" }, codeBlock(current.code)) : null,
     a.code ? [h("p", { class: "ai-note" }, icon("bot"), "הקוד נוצר על ידי AI ולא נחשב כקוד שכתבת"), codeBlock(a.code),
       a.code_parts ? codeExplained(a.code_parts) : null] : null,
     input.el,
