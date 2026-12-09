@@ -24,9 +24,30 @@ function Show-Problem([string]$text) {
     if ($Open) { (New-Object -ComObject WScript.Shell).Popup($text, 0, "LearnLoop", 48) | Out-Null }
 }
 
+# Direct request with NO proxy: Invoke-WebRequest may first look for a proxy and take longer than
+# the timeout, which made a running brain look "not running" and the icon never opened the site.
 function Test-Brain {
-    try { Invoke-WebRequest "$url/api/system" -UseBasicParsing -TimeoutSec 2 | Out-Null; return $true }
-    catch { return $false }
+    try {
+        $req = [System.Net.WebRequest]::Create("$url/api/system")
+        $req.Proxy   = $null
+        $req.Timeout = 5000
+        $req.GetResponse().Close()
+        return $true
+    } catch { return $false }
+}
+
+# Opens the site in the default browser; if Windows refuses one way, tries the next.
+function Open-Site {
+    try { Start-Process $url -ErrorAction Stop; Write-Log "Opened the site."; return } catch { Write-Log "Start-Process url: $($_.Exception.Message)" }
+    try {
+        $psi = New-Object System.Diagnostics.ProcessStartInfo
+        $psi.FileName        = Join-Path $env:SystemRoot "System32\cmd.exe"
+        $psi.Arguments       = "/d /c start `"`" $url"
+        $psi.UseShellExecute = $false
+        $psi.CreateNoWindow  = $true
+        [System.Diagnostics.Process]::Start($psi) | Out-Null
+        Write-Log "Opened the site (cmd start)."
+    } catch { Show-Problem "LearnLoop is running. Open in the browser: $url" }
 }
 
 function Test-Running([string]$pattern) {
@@ -73,6 +94,8 @@ try {
     }
 
     # 1) The brain - started if it does not answer for any reason.
+    $opened = $false
+    if ($Open -and (Test-Brain)) { Open-Site; $opened = $true }      # already running: open at once
     if (-not (Test-Brain)) {
         if (-not (Test-Running "*brain.api.server*")) {
             Write-Log "Starting the brain."
@@ -81,6 +104,8 @@ try {
         }
         for ($i = 0; $i -lt 90 -and -not (Test-Brain); $i++) { Start-Sleep -Seconds 1 }
         if (-not (Test-Brain)) {
+            if ($Open -and -not $opened) { Open-Site; $opened = $true }   # it may only be busy
+            if (Test-Running "*brain.api.server*") { Write-Log "The brain runs but answers slowly."; return }
             Show-Problem "LearnLoop: the brain did not start.`nDetails: $logs\brain.log"
             return
         }
@@ -88,6 +113,8 @@ try {
 
     # 2) The Collector - re-linked to the brain's token at its CURRENT place (the folder may have
     #    moved), then watching in the background. Skipped if it is already running.
+    # Its own try: a problem here must never stop the site from opening.
+    try {
     if (-not (Test-Path (Join-Path $collector ".venv\Scripts\python.exe"))) {
         Write-Log "No Collector environment in $collector - Collector not started."
     } elseif (-not (Test-Running "*collector.main*watch*")) {
@@ -97,9 +124,11 @@ try {
         Write-Log "Starting the Collector."
         Start-Hidden $collector "-m collector.main watch" $clog | Out-Null
     }
+    } catch { Write-Log "Collector: $($_.Exception.Message)" }
 
-    # 3) Desktop icon: open the site.
-    if ($Open) { Start-Process $url }
+    # 3) Desktop icon: open the site (if not opened already above).
+    if ($Open -and -not $opened) { Open-Site; $opened = $true }
 } catch {
-    Show-Problem "LearnLoop: $($_.Exception.Message)"
+    Write-Log "ERROR: $($_.Exception.Message)"
+    if ($Open -and -not $opened) { Open-Site }
 }
