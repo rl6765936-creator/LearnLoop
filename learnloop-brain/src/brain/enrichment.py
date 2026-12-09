@@ -31,6 +31,7 @@ def _state(app) -> dict:
     e.setdefault("subjects", {})
     e.setdefault("general", [])
     e.setdefault("liked", [])             # titles she marked with a heart (newest first)
+    e.setdefault("learned", {})           # title -> when she marked "הועשרתי" (moves it to the history)
     return e
 
 
@@ -110,12 +111,32 @@ def toggle_like(app, title: str) -> dict:
     return {"liked": True}
 
 
+def toggle_learned(app, title: str) -> dict:
+    """"הועשרתי": the concept leaves the page and goes to the history (a second press brings it back)."""
+    title = str(title or "").strip()[:120]
+    if not title:
+        raise ValueError("empty_title")
+    learned = _state(app)["learned"]
+    if title in learned:
+        learned.pop(title)
+        return {"learned": False}
+    learned[title] = app.repo.clock()
+    return {"learned": True}
+
+
 def overview(app) -> dict:
     state, repo = _state(app), app.repo
+    learned = state["learned"]
+    history: list[dict] = []
     subjects = []
     for sid, entry in state["subjects"].items():
         if sid in repo.subjects and entry["items"]:
-            subjects.append({"id": sid, "name": repo.subjects[sid].name, "year": repo.year_of(sid),
-                             "items": entry["items"]})
-    return {"weekly_at": state.get("weekly_at"), "general": state["general"], "subjects": subjects,
-            "liked": state["liked"]}
+            name = repo.subjects[sid].name
+            history += [dict(i, subject=name, learned_at=learned[i["title"]]) for i in entry["items"] if i["title"] in learned]
+            fresh = [i for i in entry["items"] if i["title"] not in learned]
+            if fresh:
+                subjects.append({"id": sid, "name": name, "year": repo.year_of(sid), "items": fresh})
+    history += [dict(i, learned_at=learned[i["title"]]) for i in state["general"] if i["title"] in learned]
+    history.sort(key=lambda i: i["learned_at"], reverse=True)
+    return {"weekly_at": state.get("weekly_at"), "general": [i for i in state["general"] if i["title"] not in learned],
+            "subjects": subjects, "liked": state["liked"], "history": history}

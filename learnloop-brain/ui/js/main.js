@@ -162,6 +162,11 @@ const actions = {
     toast(r.liked ? "♥ נשמר – יגיעו עוד מושגים כאלה" : "הלב הוסר");
     store.set({ enrichment: await api.enrichment() });
   }),
+  learnedEnrichment: (title) => guarded(async () => {
+    const r = await api.learnedEnrichment(title);
+    toast(r.learned ? "כל הכבוד! המושג עבר להיסטוריה" : "המושג חזר לעמוד", "success");
+    store.set({ enrichment: await api.enrichment() });
+  }),
   enrichGeneral: (focus) => guarded(async () => {
     store.set({ busy: true });
     try {
