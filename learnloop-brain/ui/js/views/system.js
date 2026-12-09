@@ -14,9 +14,9 @@ export function systemView(state, actions) {
   const s = state.system;
   const headEl = h("header", { class: "page-head" }, h("h1", {}, "מקורות והרשאות"),
     h("p", {}, "מה המערכת קוראת, מה נשלח ל־AI ומה ממתין. שום דבר לא נשלח בלי הרשאה."));
-  if (!s) return h("div", { class: "stack", style: { gap: "20px" } }, headEl, skeleton(3));
+  if (!s) return h("div", { class: "vstack", style: { gap: "20px" } }, headEl, skeleton(3));
   const b = s.ai.budget;
-  return h("div", { class: "stack", style: { gap: "20px" } },
+  return h("div", { class: "vstack", style: { gap: "20px" } },
     headEl,
     h("div", { class: "grid-2" },
       h("div", { class: "card glass quiet" },

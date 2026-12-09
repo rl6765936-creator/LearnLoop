@@ -5,7 +5,7 @@ import { emptyState, icon } from "../components.js";
 export function changesView(state) {
   const log = [...(state.log || [])].reverse();
   const sch = state.schedule;
-  return h("div", { class: "stack", style: { gap: "20px", maxWidth: "900px" } },
+  return h("div", { class: "vstack", style: { gap: "20px", maxWidth: "900px" } },
     h("header", { class: "page-head" }, h("h1", {}, "מה השתנה"),
       h("p", {}, "כל מה שהמערכת למדה מהחומר שלך, מהחדש לישן. אין כאן שום דבר שצריך לעשות – זה רק לעיון.")),
     h("div", { class: "panel glass" },

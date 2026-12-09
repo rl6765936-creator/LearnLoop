@@ -5,50 +5,48 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light">
   <title>LearnLoop</title>
-  <link rel="stylesheet" href="/css/fonts.css?v=4">
-  <link rel="stylesheet" href="/css/tokens.css?v=4">
-  <link rel="stylesheet" href="/css/app.css?v=4">
-  <script type="module" src="/js/main.js?v=4"></script>
+  <link rel="stylesheet" href="/css/ui.css?v=5">
+  <link rel="stylesheet" href="/css/screens.css?v=5">
+  <script type="module" src="/js/main.js?v=5"></script>
 </head>
 <body>
-  <div class="app" id="app">
-    <aside class="side glass" aria-label="ניווט">
-      <button class="logo" id="brand" type="button" aria-label="LearnLoop – לבית"><b>Learn<span>Loop</span></b></button>
-      <nav class="nav" aria-label="מרחבי למידה">
-        <button class="nav-btn" data-view="home" data-icon="house" type="button"><span class="label">בית</span></button>
-        <button class="nav-btn" data-view="subjects" data-icon="layers" type="button"><span class="label">המקצועות שלי</span></button>
-        <button class="nav-btn" data-view="activities" data-icon="list-checks" type="button"><span class="label">בחנים ופעילויות</span></button>
-        <button class="nav-btn extra" data-view="projects" data-icon="folder-kanban" type="button"><span class="label">פרויקטים</span></button>
-        <button class="nav-btn extra" data-view="progress" data-icon="chart-no-axes-column" type="button"><span class="label">התקדמות ושליטה</span></button>
-        <button class="nav-btn extra" data-view="achievements" data-icon="trophy" type="button"><span class="label">הישגים וחוזקות</span></button>
-        <div class="navlabel">המערכת</div>
-        <button class="nav-btn" data-view="approvals" data-icon="inbox" type="button"><span class="label">החלטות ממתינות</span><span id="approval-count" class="cnt"></span></button>
-        <button class="nav-btn extra" data-view="changes" data-icon="history" type="button"><span class="label">מה השתנה</span></button>
-        <button class="nav-btn" data-view="system" data-icon="shield-check" type="button"><span class="label">מקורות והרשאות</span></button>
-        <button class="nav-btn" data-view="settings" data-icon="settings" type="button"><span class="label">הגדרות</span></button>
-      </nav>
-      <button class="motto" id="motto" type="button" aria-label="איך LearnLoop עובד">
-        <small>LEARNING WITH NO EXTRA LOAD</small>
-        <p>למידה בלי עומס נוסף</p>
-        <span>מנות קצרות, בקצב שלך. המערכת זוכרת מה כבר יודעים ומה כדאי לחזק.</span>
-        <span class="mode" id="mode-badge">מצב הדגמה · נתונים מומצאים</span>
-      </button>
-    </aside>
-    <div class="main">
-      <header class="top">
-        <div class="search glass" role="search">
-          <span id="search-icon"></span>
-          <input id="search" type="text" autocomplete="off" placeholder="חיפוש נושא, בוחן או פרויקט..." aria-label="חיפוש נושא או מקצוע">
-          <div id="search-results" class="search-results glass" role="listbox" aria-label="תוצאות חיפוש"></div>
-        </div>
-        <div class="sp"></div>
-        <div class="tchip glass" id="days-chip"></div>
-        <button class="icbtn glass" id="decisions-btn" type="button" aria-label="החלטות שממתינות לך"></button>
-        <button class="me glass" id="add-btn" type="button"><span class="ini" id="add-ini"></span><span><b>הוספה</b><small>קובץ או נושא</small></span></button>
-      </header>
-      <main id="view" class="view" tabindex="-1"></main>
+<div class="app" id="app">
+  <aside class="side glass" aria-label="ניווט">
+    <div class="logo" id="brand" role="button" tabindex="0" aria-label="LearnLoop – לבית"><b>Learn<span>Loop</span></b></div>
+    <nav class="nav" aria-label="מרחבי למידה">
+      <a data-view="home" data-icon="house">בית</a>
+      <a data-view="subjects" data-icon="layers">המקצועות שלי</a>
+      <a data-view="activities" data-icon="list-checks">בחנים ופעילויות</a>
+      <a data-view="projects" data-icon="folder-kanban" class="extra">פרויקטים</a>
+      <a data-view="progress" data-icon="chart-no-axes-column" class="extra">התקדמות ושליטה</a>
+      <a data-view="achievements" data-icon="trophy" class="extra">הישגים וחוזקות</a>
+      <div class="navlabel">המערכת</div>
+      <a data-view="approvals" data-icon="inbox">החלטות ממתינות<span class="cnt" id="approval-count" hidden></span></a>
+      <a data-view="changes" data-icon="history" class="extra">מה השתנה</a>
+      <a data-view="system" data-icon="shield-check">מקורות והרשאות</a>
+      <a data-view="settings" data-icon="settings">הגדרות</a>
+    </nav>
+    <div class="motto" id="motto" role="button" tabindex="0" aria-label="איך LearnLoop עובד">
+      <small>LEARNING WITH NO EXTRA LOAD</small>
+      <p>למידה בלי עומס נוסף</p>
+      <span>מנות קצרות, בקצב שלך. המערכת זוכרת מה כבר יודעים ומה כדאי לחזק.</span>
+      <span class="mode" id="mode-badge">מצב הדגמה · נתונים מומצאים</span>
     </div>
-  </div>
-  <div id="toast" class="toast glass" role="status" aria-live="polite"></div>
+  </aside>
+  <main class="main">
+    <div class="top">
+      <div class="search glass" role="search"><span id="search-icon"></span>
+        <input id="search" type="text" autocomplete="off" placeholder="חיפוש נושא, בוחן או פרויקט..." aria-label="חיפוש נושא או מקצוע">
+        <div id="search-results" class="search-results glass" role="listbox" aria-label="תוצאות חיפוש"></div>
+      </div>
+      <div class="sp"></div>
+      <div class="chip glass" id="days-chip"></div>
+      <button class="icbtn glass" id="decisions-btn" type="button" aria-label="החלטות שממתינות לך"></button>
+      <button class="me glass" id="add-btn" type="button"><span class="ini" id="add-ini"></span><span><b>הוספה</b><small>קובץ או נושא</small></span></button>
+    </div>
+    <div id="view" class="view" tabindex="-1"></div>
+  </main>
+</div>
+<div id="toast" class="toast glass" role="status" aria-live="polite"></div>
 </body>
 </html>

@@ -23,9 +23,9 @@ function classificationCards(state, actions) {
             h("div", { class: "what" }, h("b", {}, h("bdi", {}, it.collection || "התיקייה הראשית")), h("span", {}, `${it.files} קבצים`)),
             h("label", { class: "field" }, "תקופה (לא חובה)", period),
             h("div", { class: "row" },
-              h("button", { class: "btn small", type: "button", onclick: () => pick("completed") }, "סיימתי ללמוד"),
-              h("button", { class: "btn ghost small", type: "button", onclick: () => pick("active") }, "לומדת עכשיו"),
-              h("button", { class: "btn ghost small", type: "button", onclick: () => pick("not_studied") }, "טרם נלמד")));
+              h("button", { class: "go", type: "button", onclick: () => pick("completed") }, "סיימתי ללמוד"),
+              h("button", { class: "go mut", type: "button", onclick: () => pick("active") }, "לומדת עכשיו"),
+              h("button", { class: "go mut", type: "button", onclick: () => pick("not_studied") }, "טרם נלמד")));
         }));
     })];
 }
@@ -55,7 +55,7 @@ function subjectChoiceCard(a, actions, first) {
     h("p", { class: "summary" }, h("bdi", {}, a.summary)),
     h("div", { class: "subject-pick" }, select, nameRow,
       h("button", { class: "btn", type: "button", onclick: save }, icon("check", 18), "לשמור"),
-      h("button", { class: "btn ghost", type: "button", onclick: () => actions.decide(a.id, "reject") }, "לא שייך ללימודים")));
+      h("button", { class: "ghost", type: "button", onclick: () => actions.decide(a.id, "reject") }, "לא שייך ללימודים")));
 }
 
 function decisionCard(a, actions, first) {
@@ -70,14 +70,14 @@ function decisionCard(a, actions, first) {
     h("p", { class: "summary" }, h("bdi", {}, a.summary)),
     h("div", { class: "controls" },
       h("button", { class: "btn", type: "button", onclick: () => actions.decide(a.id, "approve") }, icon("check", 18), "לאשר"),
-      h("button", { class: "btn ghost", type: "button", onclick: () => actions.decide(a.id, "reject") }, "לדחות"),
+      h("button", { class: "ghost", type: "button", onclick: () => actions.decide(a.id, "reject") }, "לדחות"),
       h("div", { class: "correct-row" }, input,
-        h("button", { class: "btn ghost", type: "button", onclick: correct }, icon("pencil", 16), "לתקן"))));
+        h("button", { class: "ghost", type: "button", onclick: correct }, icon("pencil", 16), "לתקן"))));
 }
 
 export function approvalsView(state, actions) {
   const hasClass = state.classifications && state.classifications.length;
-  return h("div", { class: "stack", style: { gap: "20px", maxWidth: "980px" } },
+  return h("div", { class: "vstack", style: { gap: "20px", maxWidth: "980px" } },
     h("header", { class: "page-head" },
       h("h1", {}, "החלטות שממתינות לך"),
       h("p", {}, "המקצוע של כל קובץ נקבע לפי התיקייה שלו. כאן מופיעים רק קבצים שלא נמצאים בתוך תיקיית מקצוע – "

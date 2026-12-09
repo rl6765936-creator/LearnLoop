@@ -1,4 +1,4 @@
-// Shared visual building blocks ("אור של זריחה"). Every view uses these, so the same thing always looks the same.
+// The parts of the approved mockups (design/mockups/html), built with safe DOM only. Every view uses these.
 import { h, s } from "./dom.js";
 import { hash, identityFor, normalizeName } from "./identity.js";
 import { masteryLabel, STATE_LABELS } from "./format.js";
@@ -42,7 +42,7 @@ export function identityOf(id, name) {
   const base = identities.get(id) || identityFor(id, name);
   const n = normalizeName(name);
   const color = n.includes("backend") ? "peach" : n.includes("sql") ? "sky" : n.startsWith("ai") ? "teal"
-    : BY_SLOT[base.slot] || ROTATION[hash(String(id)) % ROTATION.length];
+    : BY_SLOT[base.slot] || ROTATION[(Number.isInteger(base.slot) ? base.slot : hash(String(id))) % ROTATION.length];
   return { ...base, color, mono: monogram(name, base.slot) };
 }
 
@@ -52,83 +52,103 @@ export function subjectVars(identity) {
   return { "--s-from": c.from, "--s-to": c.to, "--s-ink": c.ink, "--s-tint": c.tint, "--s-glow": c.glow };
 }
 
-// Rounded monogram tile in the subject gradient (replaces the old geometric emblems)
-export function mono(identity, size = 52, cls = "") {
-  return h("span", { class: `mono ${cls}`.trim(), style: { ...subjectVars(identity), "--size": `${size}px` }, "aria-hidden": "true" }, identity.mono);
+export const colorOf = (identity) => SUBJECT_COLORS[identity.color] || SUBJECT_COLORS.gold;
+export const grad = (c, deg = 135) => `linear-gradient(${deg}deg,${c.from},${c.to})`;
+
+// Monogram tile, as in the mockups: <div class="mono" style="background:…;--sh:…">Py</div>
+export function mono(identity, size = 52, cls = "mono") {
+  const c = colorOf(identity);
+  const style = { background: grad(c), "--sh": c.glow };
+  if (size !== 52) Object.assign(style, { width: `${size}px`, height: `${size}px`, "border-radius": `${Math.round(size / 3)}px`,
+    "font-size": `${Math.max(10, Math.round(size / 3.1))}px` });
+  if (identity.mono.length > 2 && size >= 52) style["font-size"] = "15px";
+  return h("div", { class: cls, style, "aria-hidden": "true" }, identity.mono);
 }
 export const emblemTile = mono;
 
-// Knowledge-state glyph: shape + color, so the state never depends on color alone
-export function stateGlyph(state, size = 14) {
-  const c = { cx: 8, cy: 8 };
-  const parts = {
-    understood: [s("rect", { x: 1.5, y: 1.5, width: 13, height: 13, rx: 4, class: "g-fill" }), s("path", { d: "M5 8.2 7.2 10.4 11 6", class: "g-tick" })],
-    learning: [s("circle", { ...c, r: 6, class: "g-line" }), s("path", { d: "M8 2 A6 6 0 0 0 8 14 Z", class: "g-fill" })],
-    reinforce: [s("circle", { ...c, r: 6, class: "g-line" }), s("circle", { ...c, r: 2.4, class: "g-fill" })],
-    new: [s("rect", { x: 2, y: 2, width: 12, height: 12, rx: 4, class: "g-line g-dash" })],
-  }[state] || [s("circle", { ...c, r: 6, class: "g-line g-dash" })];
-  return s("svg", { viewBox: "0 0 16 16", width: size, height: size, class: `glyph st-${state}`, "aria-hidden": "true" }, ...parts);
-}
-
-export function stateChip(state, assessment, extra) {
-  return h("span", { class: `state-chip st-${state}` }, stateGlyph(state, 14), masteryLabel(state, assessment), extra ? ` · ${extra}` : "");
-}
-
-// Stacked state bar + legend. 'new' is always "no evidence yet", never "not started".
+// Knowledge states, in the mockups' colors. 'new' is always "no evidence yet", never "not started".
 export const ORDER = ["understood", "learning", "reinforce", "new"];
 export const LEGEND_LABELS = { understood: "הובן", learning: "בלמידה", reinforce: "לחיזוק", new: "חדש · אין עדיין ראיות" };
-export function stateBar(counts, cls = "") {
-  const total = ORDER.reduce((n, k) => n + (counts[k] || 0), 0);
-  if (!total) return h("div", { class: `stackbar empty ${cls}`, role: "img", "aria-label": "עדיין אין נושאים" });
-  return h("div", { class: `stackbar ${cls}`, role: "img", "aria-label": ribbonLabel(counts) },
-    ORDER.filter((k) => counts[k]).map((k) => h("i", { class: `seg-${k}`, style: { flex: `${counts[k]} 1 0` } })));
-}
-export const stateRibbon = stateBar;
-export function ribbonLabel(counts) {
-  return ORDER.filter((k) => counts[k]).map((k) => `${counts[k]} ${k === "new" ? "עדיין בלי ראיות" : STATE_LABELS[k]}`).join(", ");
-}
-export function stateLegend(counts) {
-  return h("div", { class: "legend" }, ORDER.map((k) => h("span", {}, h("i", { class: `dot-${k}` }), `${LEGEND_LABELS[k]} ${counts[k] || 0}`)));
-}
+export const STATE_GRAD = { understood: "linear-gradient(90deg,#78CFC6,#91D2EF)", learning: "linear-gradient(90deg,#FFE18A,#F5BD55)",
+  reinforce: "linear-gradient(90deg,#FFAD8D,#F58EAA)", new: "rgba(81,65,109,.1)" };
+export const STATE_DOT = { understood: "#78CFC6", learning: "#F5BD55", reinforce: "#F58EAA", new: "rgba(81,65,109,.18)" };
+export const STATE_BAR = { understood: "linear-gradient(90deg,#8FDCD3,#5FBFB5)", learning: "linear-gradient(90deg,#FFD36E,#F5BD55)",
+  reinforce: "linear-gradient(90deg,#FFAD8D,#F58EAA)", new: "rgba(81,65,109,.1)" };
+export const STATE_PILL = { understood: ["rgba(120,207,198,.28)", "#3E9C93"], learning: ["rgba(255,225,138,.55)", "#9A6A10"],
+  reinforce: ["rgba(245,142,170,.2)", "#C2577A"], new: ["rgba(145,210,239,.3)", "#3D86A8"] };
+
 export function countStates(topics) {
   const c = { understood: 0, learning: 0, reinforce: 0, new: 0 };
   for (const t of topics || []) c[t.state] = (c[t.state] || 0) + 1;
   return c;
 }
+export function ribbonLabel(counts) {
+  return ORDER.filter((k) => counts[k]).map((k) => `${counts[k]} ${k === "new" ? "עדיין בלי ראיות" : STATE_LABELS[k]}`).join(", ");
+}
+// <div class="stack"><i style="flex:7;background:…"></i>…</div>
+export function stateBar(counts) {
+  const total = ORDER.reduce((n, k) => n + (counts[k] || 0), 0);
+  return h("div", { class: "stack", role: "img", "aria-label": total ? ribbonLabel(counts) : "עדיין אין נושאים" },
+    total ? ORDER.filter((k) => counts[k]).map((k) => h("i", { style: { flex: String(counts[k]), background: STATE_GRAD[k] } }))
+      : h("i", { style: { flex: "1", background: STATE_GRAD.new } }));
+}
+export const stateRibbon = stateBar;
+export function stateLegend(counts) {
+  return h("div", { class: "legend" }, ORDER.map((k) => h("span", {}, h("i", { style: { background: STATE_DOT[k] } }), `${LEGEND_LABELS[k]} ${counts[k] || 0}`)));
+}
+export function statePill(state) {
+  const [bg, color] = STATE_PILL[state] || STATE_PILL.new;
+  return h("span", { class: "pill", style: { background: bg, color } }, state === "new" ? "חדש" : STATE_LABELS[state]);
+}
+// Knowledge-state chip with an icon (result screen): <span class="st" style="…"><svg/>בלמידה · 63%</span>
+const ST_ICON = { understood: "circle-check", learning: "loader", reinforce: "target", new: "sparkles" };
+export function stateChip(state, text) {
+  const [bg, color] = STATE_PILL[state] || STATE_PILL.new;
+  return h("span", { class: "st", style: { background: bg, color } }, icon(ST_ICON[state] || "sparkles"), text);
+}
+export function stateGlyph(state, size = 14) {
+  return h("i", { style: { width: `${size - 4}px`, height: `${size - 4}px`, "border-radius": "3px", display: "inline-block", background: STATE_DOT[state] } });
+}
 
-// Progress bar 0..1; colored by the subject (default) or by a knowledge state
-export function bar(value, cls = "") {
+// <div class="bar"><i style="width:72%;background:…"></i></div>
+export function bar(value, background = "linear-gradient(90deg,#F58EAA,#FFAD8D)") {
   const pct = Math.max(0, Math.min(100, Math.round((value || 0) * 100)));
-  return h("span", { class: `bar ${cls}`.trim(), role: "img", "aria-label": `${pct}%` }, h("i", { "data-width": `${pct}%` }));
+  return h("div", { class: "bar", role: "img", "aria-label": `${pct}%` }, h("i", { style: { width: `${pct}%`, background } }));
 }
 
-// Icon tile (44×44, color at 25–45%)
-export function iconTile(name, color = "pink", size) {
-  return h("span", { class: `ic ${color}`, style: size ? { width: `${size}px`, height: `${size}px` } : null }, icon(name));
+// Icon tile of the mockups (qi .ic, str .m, li .m): tinted background + colored line icon
+export const TILE = { pink: ["rgba(245,142,170,.2)", "#C2577A"], peach: ["rgba(255,173,141,.3)", "#C2577A"], butter: ["rgba(255,225,138,.45)", "#B07A14"],
+  gold: ["rgba(255,225,138,.45)", "#B07A14"], sky: ["rgba(145,210,239,.3)", "#3D86A8"], teal: ["rgba(120,207,198,.28)", "#3E9C93"] };
+export function iconTile(name, color = "pink", cls = "ic") {
+  const [bg, fg] = TILE[color] || TILE.pink;
+  return h("div", { class: cls, style: { background: bg, color: fg } }, icon(name));
 }
 
-export function brandMark(size = 40) {
-  return h("span", { class: "mark", style: { width: `${size}px`, height: `${size}px` } }, icon("refresh-ccw", 22));
+export function brandMark() {
+  return h("div", { class: "mark" }, icon("refresh-ccw"));
 }
 
-// Empty state: line icon on a tinted tile, one sentence, an optional secondary button. No illustrations.
 export function emptyState(title, text, action, iconName = "sparkles", color = "peach") {
-  return h("div", { class: "empty" }, iconTile(iconName, color),
-    h("p", { class: "empty-title" }, title), text ? h("p", {}, text) : null, action || null);
+  return h("div", { class: "empty" }, iconTile(iconName, color), h("b", {}, title), text ? h("p", {}, text) : null, action || null);
+}
+export function skeleton() {
+  return h("div", { class: "glass sk", "aria-busy": "true", "aria-label": "טוען" });
 }
 
-export function skeleton(lines = 3) {
-  return h("div", { class: "glass card skeleton", "aria-busy": "true", "aria-label": "טוען" },
-    Array.from({ length: lines }, (_, i) => h("span", { class: "sk-line", style: { width: `${90 - i * 18}%` } })));
-}
-
-// Section header: title (+ quiet count) on the right, a text link on the left
+// <div class="sh"><h3>כותרת<small>…</small></h3><a>קישור <svg/></a></div>
 export function sectionHead(title, action, level = "h3", small) {
   return h("div", { class: "sh" }, h(level, {}, title, small ? h("small", {}, small) : null), action || null);
 }
 export function textLink(label, onclick) {
-  return h("button", { class: "tlink", type: "button", onclick }, label, icon("chevron-left", 16));
+  return h("a", { role: "button", tabindex: "0", onclick, onkeydown: (e) => { if (e.key === "Enter") onclick(e); } }, label, " ", icon("chevron-left"));
 }
+// <div class="btn">להתחיל <svg/></div>
 export function primaryButton(label, onclick, arrow = true) {
-  return h("button", { class: "btn", type: "button", onclick }, label, arrow ? icon("arrow-left", 18) : null);
+  return h("button", { class: "btn", type: "button", onclick }, label, arrow ? [" ", icon("arrow-left")] : null);
+}
+export function ghostButton(label, onclick) {
+  return h("button", { class: "ghost", type: "button", onclick }, label);
+}
+export function pageHead(title, text) {
+  return h("header", { class: "page-head" }, h("h1", {}, title), text ? h("p", {}, text) : null);
 }

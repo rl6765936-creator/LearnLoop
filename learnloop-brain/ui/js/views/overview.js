@@ -1,13 +1,13 @@
 // Screens from the sidebar of the approved design: my subjects, projects, progress and mastery,
 // achievements and strengths. Display only: every number comes from data the app already loads.
 import { h } from "../dom.js";
-import { bar, countStates, emptyState, icon, iconTile, identityOf, mono, ORDER, sectionHead, stateBar, stateLegend,
+import { bar, countStates, stateGlyph, emptyState, icon, iconTile, identityOf, mono, ORDER, sectionHead, stateBar, stateLegend,
   subjectVars, textLink } from "../components.js";
 import { percent, STATE_LABELS } from "../format.js";
 import { badges, stateTotals, subjectCard, weekBars, workHours } from "./home.js";
 
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
-const page = (title, text, ...children) => h("div", { class: "stack", style: { gap: "20px" } },
+const page = (title, text, ...children) => h("div", { class: "vstack", style: { gap: "20px" } },
   h("header", { class: "page-head" }, h("h1", {}, title), text ? h("p", {}, text) : null), ...children);
 
 // My subjects: every subject card, grouped by study year (the folder's year)
@@ -59,7 +59,7 @@ export function progressView(state, actions, extra = {}) {
       sectionHead("מפת השליטה שלך", null, "h3", plural(total, "נושא", "נושאים")),
       stateBar(counts, "big"), stateLegend(counts),
       h("div", { class: "kpis", style: { marginTop: "16px", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))" } },
-        ORDER.map((k) => h("div", { class: "kpi" }, h("span", { class: "l" }, h("i", { class: `dot-${k}` }), k === "new" ? "חדש · אין עדיין ראיות" : STATE_LABELS[k]),
+        ORDER.map((k) => h("div", { class: "kpi" }, h("span", { class: "l" }, stateGlyph(k, 13), k === "new" ? "חדש · אין עדיין ראיות" : STATE_LABELS[k]),
           h("span", { class: "num" }, String(counts[k])))),
         h("div", { class: "kpi" }, h("span", { class: "l" }, icon("clock", 15), "זמן עבודה השבוע"),
           h("span", { class: "num" }, hours === null ? "—" : String(hours), hours === null ? null : h("small", {}, " שע׳")))),

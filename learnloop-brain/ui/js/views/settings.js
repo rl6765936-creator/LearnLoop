@@ -3,7 +3,7 @@ import { sectionHead } from "../components.js";
 
 // Settings (screen 14): temporary defaults (ASSUMPTION) in a quiet table.
 export function settingsView(state) {
-  return h("div", { class: "stack", style: { gap: "20px" } },
+  return h("div", { class: "vstack", style: { gap: "20px" } },
     h("header", { class: "page-head" }, h("h1", {}, "הגדרות"),
       h("p", {}, "ערכים שמסומנים ASSUMPTION הם ברירות מחדל זמניות – לא החלטות מוצר.")),
     h("div", { class: "card glass" }, sectionHead("ברירות מחדל והנחות", null, "h3"),
