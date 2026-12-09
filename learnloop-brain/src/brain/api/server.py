@@ -21,6 +21,8 @@ from threading import Event, Lock, Thread
 from brain.api.routes import handle
 
 UI_DIR = Path(__file__).resolve().parents[3] / "ui"
+UI_TYPES = {".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".mjs": "text/javascript",
+            ".svg": "image/svg+xml", ".png": "image/png", ".ttf": "font/ttf", ".woff2": "font/woff2", ".json": "application/json"}
 MAX_BODY = 256 * 1024
 MAX_UPLOAD_BODY = 21 * 1024 * 1024    # one file from the website (15 MB, base64 + JSON)
 ALLOWED_HOSTS = {"127.0.0.1", "localhost"}
@@ -40,13 +42,15 @@ def make_handler(app, lock: Lock | None = None, ingest_token: str | None = None)
             host = (self.headers.get("Host") or "").rsplit(":", 1)[0]
             return host in ALLOWED_HOSTS
 
-        def _send(self, status: int, payload: dict | bytes, content_type="application/json; charset=utf-8"):
+        def _send(self, status: int, payload: dict | bytes, content_type="application/json; charset=utf-8", no_cache=False):
             data = payload if isinstance(payload, bytes) else json.dumps(payload, ensure_ascii=False).encode("utf-8")
             self.send_response(status)
             self.send_header("Content-Type", content_type)
             self.send_header("Content-Length", str(len(data)))
             self.send_header("X-Content-Type-Options", "nosniff")
             self.send_header("Content-Security-Policy", "default-src 'self'")
+            if no_cache:      # UI files: always check for a newer version, so an update shows up after a pull
+                self.send_header("Cache-Control", "no-cache")
             self.end_headers()
             self.wfile.write(data)
 
@@ -60,10 +64,10 @@ def make_handler(app, lock: Lock | None = None, ingest_token: str | None = None)
             target = (UI_DIR / rel).resolve()
             if not str(target).startswith(str(UI_DIR.resolve())) or not target.is_file():
                 return self._send(404, {"error": "not found"})
-            ctype = mimetypes.guess_type(target.name)[0] or "application/octet-stream"
-            if target.suffix == ".js":
-                ctype = "text/javascript"
-            self._send(200, target.read_bytes(), ctype + ("; charset=utf-8" if ctype.startswith("text") else ""))
+            # Fixed types for the UI files: on Windows mimetypes reads the registry, which can map .css to
+            # text/plain – with nosniff the browser would then drop the whole design.
+            ctype = UI_TYPES.get(target.suffix.lower()) or mimetypes.guess_type(target.name)[0] or "application/octet-stream"
+            self._send(200, target.read_bytes(), ctype + ("; charset=utf-8" if ctype.startswith("text") else ""), no_cache=True)
 
         def do_POST(self):
             if not self._host_ok() or self.headers.get("X-LearnLoop") != "1":
