@@ -261,6 +261,15 @@ def enrichment_general(app, body):
     return {"items": items}
 
 
+@route("POST", "/api/enrichment/learned")
+def enrichment_learned(app, body):
+    """"הועשרתי" on a concept: it moves to the history."""
+    from brain import enrichment as en
+    out = en.toggle_learned(app, body.get("title"))
+    app.commit()
+    return out
+
+
 @route("POST", "/api/enrichment/like")
 def enrichment_like(app, body):
     """The heart on an enrichment item: more like it next time."""

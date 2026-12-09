@@ -1,72 +1,99 @@
-// Enrichment (decision 2026-11-27): new concepts once a week for the subjects studied now,
-// and a button for general enrichment (skills, prompts, tools). Nothing here is homework.
+// Enrichment (decision 2026-11-27, redesigned 2026-12-09): new concepts once a week for the subjects
+// studied now, and general enrichment on request. Each concept is a card: the title first, a tap opens
+// the explanation, an example and one playful question. "הועשרתי" moves it to the history below.
 import { h } from "../dom.js";
-import { emptyState, icon, identityOf, mono, sectionHead, subjectVars } from "../components.js";
+import { emptyState, icon, identityOf, mono, subjectVars } from "../components.js";
+
+const opened = new Set();          // titles whose card is open (kept while the app is open)
+let historyOpen = false;
+const TINTS = ["peach", "sky", "butter", "teal", "pink"];
 
 // One understanding question per concept, checked right here – for fun, it does not change progress.
 function question(q) {
-  const out = h("p", { class: "small", "aria-live": "polite" });
-  const buttons = q.options.map((o, idx) => h("button", { class: "go mut", type: "button", onclick: () => {
+  const out = h("p", { class: "en-why", "aria-live": "polite" });
+  const buttons = q.options.map((o, idx) => h("button", { class: "en-opt", type: "button", onclick: () => {
     for (const b of buttons) b.disabled = true;
     buttons[q.answer_index].classList.add("right");
     if (idx !== q.answer_index) buttons[idx].classList.add("wrong");
-    out.textContent = (idx === q.answer_index ? "נכון! " : "לא בדיוק. ") + (q.why || "");
-  } }, o));
-  return h("div", { class: "enrich-q" }, h("b", { class: "small" }, "שאלת הבנה: ", q.prompt), h("div", { class: "row" }, buttons), out);
+    out.textContent = (idx === q.answer_index ? "נכון! " : "כמעט. ") + (q.why || "");
+  } }, h("bdi", {}, o)));
+  return h("div", { class: "en-q" }, h("span", { class: "en-label" }, icon("sparkles", 14), "רגע לבדוק"),
+    h("b", {}, q.prompt), h("div", { class: "en-opts" }, buttons), out);
 }
 
-function item(i, state, actions) {
+function card(i, n, state, actions, subjectName) {
   const liked = (state.enrichment.liked || []).includes(i.title);
-  return h("article", { class: "ai enrich-item" },
-    h("div", { class: "row", style: { "justify-content": "space-between", "align-items": "flex-start" } },
-      h("h4", {}, h("bdi", {}, i.title)),
-      h("button", { class: `heart${liked ? " on" : ""}`, type: "button", "aria-pressed": liked ? "true" : "false",
-        "aria-label": liked ? "הסרת לב" : "אהבתי – להביא עוד כאלה", title: liked ? "אהבתי" : "אהבתי – להביא עוד כאלה",
-        onclick: () => actions.likeEnrichment(i.title) }, liked ? "♥" : "♡")),
-    i.focus ? h("span", { class: "year-chip" }, "לפי בקשה: ", h("bdi", {}, i.focus)) : null,
-    h("p", {}, i.explanation),
-    i.example ? h("pre", {}, i.example) : null,
-    i.try_it ? h("p", { class: "try" }, "רעיון לנסות (לא חובה): ", i.try_it) : null,
-    i.question ? question(i.question) : null);
+  const open = opened.has(i.title);
+  const body = h("div", { class: "en-body" },
+    h("p", { class: "en-text" }, i.explanation),
+    i.example ? h("pre", { class: "en-example" }, i.example) : null,
+    i.try_it ? h("p", { class: "en-try" }, icon("rocket", 15), h("span", {}, "לנסות (לא חובה): ", i.try_it)) : null,
+    i.question ? question(i.question) : null,
+    h("div", { class: "en-actions" },
+      h("button", { class: "en-done", type: "button", onclick: () => actions.learnedEnrichment(i.title) }, icon("circle-check", 17), "הועשרתי"),
+      h("button", { class: `en-heart${liked ? " on" : ""}`, type: "button", "aria-pressed": String(liked),
+        title: liked ? "אהבתי" : "אהבתי – להביא עוד כאלה", onclick: () => actions.likeEnrichment(i.title) }, liked ? "♥" : "♡", " עוד כאלה")));
+  const el = h("article", { class: `en-card t-${TINTS[n % TINTS.length]}${open ? " open" : ""}` },
+    h("button", { class: "en-head", type: "button", "aria-expanded": String(open), onclick: () => {
+      const now = !el.classList.contains("open");
+      if (now) opened.add(i.title); else opened.delete(i.title);
+      el.classList.toggle("open", now);
+    } },
+      h("span", { class: "en-num" }, String(n + 1).padStart(2, "0")),
+      h("span", { class: "en-tt" }, h("bdi", {}, i.title),
+        i.focus || subjectName ? h("small", {}, h("bdi", {}, i.focus || subjectName)) : null),
+      icon("chevron-down", 18)),
+    body);
+  return el;
 }
 
-function focusForm(state, actions) {
-  const input = h("input", { type: "text", placeholder: "למשל: Docker, פרומפטים לכתיבת קוד, Big O", "aria-label": "נושא להעשרה" });
-  const go = () => input.value.trim() && actions.enrichGeneral(input.value.trim());
+function generalHero(state, actions) {
+  const input = h("input", { type: "text", class: "en-input", placeholder: "על מה תרצי ללמוד? למשל Docker, Big O, פרומפטים", "aria-label": "נושא להעשרה" });
+  const go = () => actions.enrichGeneral(input.value.trim() || undefined);
   input.addEventListener("keydown", (ev) => { if (ev.key === "Enter") go(); });
-  return h("div", { class: "subject-pick" }, h("span", { class: "small", style: { "font-weight": "600" } }, "או העשרה על נושא מסוים:"),
-    input, h("button", { class: "ghost", type: "button", disabled: state.busy ? "" : null, onclick: go }, "להביא"));
+  return h("section", { class: "en-hero glass" },
+    h("div", { class: "en-hero-art", "aria-hidden": "true" }, icon("sparkles", 46)),
+    h("div", { class: "en-hero-tx" },
+      h("h2", {}, "משהו חדש להכיר"),
+      h("p", {}, "מושגים קצרים ומעניינים: מה זה, דוגמה, ושאלה קטנה בסוף. בלי משימות ובלי ציונים."),
+      h("div", { class: "en-ask" }, input,
+        h("button", { class: "btn", type: "button", disabled: state.busy ? "" : null, onclick: go },
+          icon("sparkles", 17), state.busy ? "מביאה…" : "תביאי לי"))));
+}
+
+function historySection(list) {
+  if (!list.length) return null;
+  return h("section", { class: `en-history${historyOpen ? " open" : ""}` },
+    h("button", { class: "sp-fold-head", type: "button", "aria-expanded": String(historyOpen),
+      onclick: (e) => { historyOpen = !historyOpen; e.currentTarget.parentElement.classList.toggle("open", historyOpen); } },
+      icon("history", 18), h("b", {}, "מה כבר הועשרתי"), h("small", {}, `${list.length} מושגים`), icon("chevron-down", 18)),
+    h("ul", { class: "en-hist-list" }, list.map((i) => h("li", {},
+      icon("circle-check", 16), h("bdi", { class: "nm" }, i.title),
+      h("small", {}, i.subject ? h("bdi", {}, i.subject) : i.focus ? h("bdi", {}, i.focus) : "כללי", " · ", String(i.learned_at).slice(0, 10)),
+      h("button", { class: "en-back", type: "button", title: "להחזיר לעמוד" }, "להחזיר")))));
 }
 
 export function enrichmentView(state, actions) {
   const e = state.enrichment;
-  return h("div", { class: "vstack", style: { gap: "20px" } },
-    h("header", { class: "page-head" },
-      h("h1", {}, "העשרה"),
-      h("p", {}, "מושגים חדשים שכדאי להכיר. פעם בשבוע מגיעים מושגים למקצועות שאת לומדת עכשיו, "
-        + "ובכל רגע אפשר לבקש העשרה כללית. הכול לקריאה בלבד – אין כאן משימות.")),
-    h("section", { class: "cont glass enrich-general" },
-      h("div", { class: "enrich-hd" },
-        h("div", {}, h("span", { class: "tag" }, icon("sparkles", 14), "העשרה כללית"),
-          h("p", { class: "sub" }, "מיומנויות, פרומפטים טובים לעבודה עם AI, כלים ורעיונות מהתחום – לא קשור למקצוע מסוים.")),
-        h("button", { class: "btn", type: "button", disabled: state.busy ? "" : null, onclick: () => actions.enrichGeneral() },
-          icon("sparkles", 18), state.busy ? "מביאה..." : "תביאו לי מושגים חדשים")),
-      focusForm(state, actions),
-      e && e.liked && e.liked.length ? h("p", { class: "note" }, `♥ ${e.liked.length} מושגים שאהבת – ההעשרה הבאה תביא עוד מהסוג הזה.`) : null,
-      e && e.general.length
-        ? h("div", { class: "enrich-grid" }, e.general.map((i) => item(i, state, actions)))
-        : h("p", { class: "note" }, "עוד אין העשרה כללית. לחיצה על הכפתור מביאה 3 מושגים (עלות של שבריר סנט).")),
-    !e ? h("p", { class: "note" }, "טוען...")
-      : e.subjects.length
-        ? e.subjects.map((s) => {
-            const id = identityOf(s.id, s.name);
-            return h("section", { class: "panel glass", style: subjectVars(id) },
-              h("div", { class: "enrich-subj" }, mono(id, 40), h("h3", {}, h("bdi", {}, s.name)),
-                s.year ? h("span", { class: "year-chip" }, s.year) : null),
-              h("div", { class: "enrich-grid" }, s.items.map((i) => item(i, state, actions))));
-          })
-        : h("div", { class: "glass card" }, emptyState("ההעשרה השבועית עוד לא הגיעה",
-            "היא נוצרת אוטומטית פעם בשבוע, אחרי שהחומר עובד, למקצועות שאת לומדת עכשיו.", null, "calendar-check", "butter")),
-    h("div", { class: "guide glass" }, icon("shield-check", 18),
-      h("span", {}, "נשלחים ל-AI רק שמות המקצוע והנושאים – לא הקבצים שלך.")));
+  if (!e) return h("div", { class: "vstack" }, h("p", { class: "note" }, "טוען…"));
+  let n = 0;
+  const page = h("div", { class: "vstack en-page", style: { gap: "22px" } },
+    h("header", { class: "page-head" }, h("h1", {}, "העשרה"),
+      h("p", {}, "פעם בשבוע מגיעים מושגים חדשים למקצועות שאת לומדת עכשיו, ובכל רגע אפשר לבקש עוד.")),
+    generalHero(state, actions),
+    e.general.length ? h("div", { class: "en-grid" }, e.general.map((i) => card(i, n++, state, actions))) : null,
+    ...e.subjects.map((s) => {
+      const id = identityOf(s.id, s.name);
+      return h("section", { class: "en-subject", style: subjectVars(id) },
+        h("div", { class: "en-subj-head" }, mono(id, 38), h("h3", {}, h("bdi", {}, s.name)), h("small", {}, "המושגים של השבוע")),
+        h("div", { class: "en-grid" }, s.items.map((i) => card(i, n++, state, actions, s.name))));
+    }),
+    !e.general.length && !e.subjects.length
+      ? h("div", { class: "glass card" }, emptyState("עוד אין מושגים", "לחיצה על \"תביאי לי\" מביאה 3 מושגים חדשים. גם ההעשרה השבועית תופיע כאן.", null, "sparkles", "peach"))
+      : null,
+    historySection(e.history || []),
+    h("p", { class: "en-privacy" }, icon("shield-check", 15), "נשלחים ל־AI רק שמות המקצועות והנושאים, לא הקבצים שלך."));
+  // "להחזיר" buttons in the history
+  for (const [k, b] of [...page.querySelectorAll(".en-back")].entries()) b.onclick = () => actions.learnedEnrichment(e.history[k].title);
+  return page;
 }
