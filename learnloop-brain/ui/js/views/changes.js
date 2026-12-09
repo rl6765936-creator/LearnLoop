@@ -1,7 +1,7 @@
 // What changed: the subjects already taken from her study folder (Collector), with a ✓ when
 // everything in the folder was imported, then the system's own log. Display only.
 import { h } from "../dom.js";
-import { emptyState, icon, identityOf, mono, STATE_PILL, subjectVars } from "../components.js";
+import { emptyState, icon, identityOf, mono, quietFold, quietFolds, STATE_PILL, subjectVars } from "../components.js";
 
 function shortDate(iso) {
   if (!iso) return "";
@@ -31,15 +31,15 @@ export function changesView(state, actions) {
   const log = [...(state.log || [])].reverse();
   const imported = state.imported || [];
   const sch = state.schedule;
-  return h("div", { class: "vstack", style: { gap: "20px", maxWidth: "900px" } },
+  return h("div", { class: "vstack", style: { gap: "20px" } },
     h("header", { class: "page-head" }, h("h1", {}, "מה השתנה"),
       h("p", {}, "המקצועות שכבר נלקחו מתיקיית הלימודים שלך. ✓ מסמן שכל מה שבתיקייה יובא.")),
     h("div", { class: "panel glass" },
       h("h3", {}, "מקצועות שיובאו"),
       imported.length ? imported.map((x) => importedRow(x, actions))
         : emptyState("עדיין לא יובאו מקצועות", "כשקבצים מהתיקייה שלך יעובדו, המקצועות יופיעו כאן.", null, "history", "sky")),
-    log.length ? h("div", { class: "panel glass" }, h("h3", {}, "מה המערכת למדה"),
-      h("ul", { class: "tl" }, log.map((t, i) => h("li", {}, h("span", { class: `d ${i === 0 ? "pink" : ""}` }), h("div", {}, t)))))
+    log.length ? quietFolds(quietFold("chg:log", "history", "מה המערכת למדה", `${log.length} עדכונים`, () =>
+      h("ul", { class: "tl" }, log.map((t, i) => h("li", {}, h("span", { class: `d ${i === 0 ? "pink" : ""}` }), h("div", {}, t))))))
       : null,
     sch && sch.pending_files
       ? h("div", { class: "guide glass" }, icon("clock", 18), h("span", {},
