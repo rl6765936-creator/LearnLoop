@@ -152,3 +152,16 @@
 @media (max-width:1150px){.sp-row{grid-template-columns:minmax(0,1fr)}.sp-bar.mini{width:90px}}
 @media (max-width:760px){.sp-id{flex-wrap:wrap}.sp-mastery{margin-inline-start:0;text-align:right;padding:0}
   .sp-title h1{font-size:30px}.sp-next{flex-wrap:wrap}.sp-chips{padding-inline-start:16px}.sp-group{flex-direction:column;gap:4px}.sp-ch-head .warn{display:none}}
+
+/* Footer folds: "נושאים" and "חומרי לימוד" stay closed until she opens them */
+.sp-folds{display:flex;flex-direction:column;gap:12px}
+.sp-fold{border-radius:22px;background:rgba(255,255,255,.5);border:1px solid rgba(255,255,255,.8);backdrop-filter:blur(18px)}
+.sp-fold-head{width:100%;display:flex;align-items:center;gap:12px;padding:16px 22px;border:0;background:none;cursor:pointer;font:inherit;color:var(--ink);text-align:start}
+.sp-fold-head b{font-size:17px}
+.sp-fold-head small{color:var(--ink3);font-size:13px}
+.sp-fold-head svg{margin-inline-start:auto;transition:transform .2s;color:var(--s-ink,var(--ink3))}
+.sp-fold.open .sp-fold-head svg{transform:rotate(180deg)}
+.sp-fold-body{display:none;padding:0 10px 10px}
+.sp-fold.open .sp-fold-body{display:block}
+.sp-fold-body > section{box-shadow:none;background:transparent;border:0;backdrop-filter:none}
+.sp-fold-body .sp-sh h3{display:none}

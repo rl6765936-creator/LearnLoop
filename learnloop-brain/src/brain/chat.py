@@ -22,7 +22,7 @@ from brain.activities import ActivityError
 
 MAX_MESSAGES = 12          # only the last messages are sent (short and cheap)
 MAX_TEXT = 1000            # characters per message
-KINDS = ("topic", "activity", "project", "add")
+KINDS = ("topic", "activity", "project", "add", "help")
 
 AI_NOT_READY = "ה-AI לא מחובר כרגע, אז אין לי תשובה עכשיו. אפשר לנסות שוב אחר כך."
 REPLACE_WORDS = ("תחליף", "תחליפי", "להחליף", "החלף", "שאלות אחרות", "שאלות חדשות", "שאלות שונות")
@@ -77,6 +77,8 @@ def reply(app, context: dict, messages) -> dict:
     messages = clean_messages(messages)
     if kind == "add":
         return add_reply(app, context, messages)
+    if kind == "help":
+        return help_reply(app, messages)
     cid = str(context.get("id") or "")
     if kind == "topic":
         return _topic_reply(app, app.repo.topics[cid], messages)
@@ -242,3 +244,55 @@ def add_reply(app, context: dict, messages) -> dict:
     return {"reply": ("המקצועות שלך: " + ", ".join(names[:8]) + ". לאיזה מקצוע שייך מה שתרצי להוסיף?") if names
             else "עוד אין מקצועות. כתבי את שם המקצוע, ואז צרפי קובץ.",
             "action": {"type": "choices", "subjects": _subjects_list(app)}}
+
+
+# ---------------------------------------------------------------- help bot (home page, 2026-12)
+# Navigation help only: fixed answers, no AI call, nothing saved. Each answer can carry a button
+# that opens the right place in the site.
+HELP = [
+    (("שנה א", "מקיף", "כללי", "בוחן גדול"), "subjects",
+     "במקצוע משנה א' יש בוחן מקיף אחד על כל החומר, ואחריו אפשר לבחור \"רק מה שחלש\". "
+     "הוא נפתח כשליד המקצוע יש ✓ \"הכל יובא\". פותחים מקצוע מ\"המקצועות שלי\"."),
+    (("פרויקט",), "projects",
+     "פרויקט קטן יוצרים בדף של מקצוע, בכפתור \"יצירת פרויקט קטן\". בוחרים נושא או מקבלים הצעות, "
+     "מקבלים קוד עם הסבר לכל שורה, ובסוף בוחן הבנה קצר. כל הפרויקטים שלך מרוכזים ב\"פרויקטים\"."),
+    (("בוחן", "בחנים", "פעילות", "פעילויות", "משחק", "תרגול"), "activities",
+     "כל הבחנים והפעילויות מכל המקצועות נמצאים ב\"בחנים ופעילויות\". בתוך מקצוע יש גם כפתור \"עוד בוחן\"."),
+    (("הוסיף", "הוספה", "להוסיף", "קובץ", "להעלות", "העלאה"), "add",
+     "בכפתור \"הוספה\" למעלה יש צ'אט: כותבים שם של מקצוע ומצרפים קובץ עם האטב, או כותבים \"נושא: …\"."),
+    (("השתנה", "יובא", "ייבוא", "נלקח", "לקח", "וי", "✓"), "changes",
+     "ב\"מה השתנה\" רואים אילו מקצועות כבר נלקחו מהמחשב, ו־✓ ליד מקצוע שנקלט עד הסוף."),
+    (("התקדמות", "שליטה", "ציון", "ציונים", "גרף"), "progress",
+     "ב\"התקדמות ושליטה\" רואים כמה נושאים הובנו בכל מקצוע ומה כדאי לחזק."),
+    (("הישג", "הישגים", "חוזק", "חוזקות"), "achievements",
+     "ב\"הישגים וחוזקות\" מופיעים ההישגים שלך, לפי התשובות שלך בלבד."),
+    (("החלטה", "החלטות", "ממתין", "ממתינות", "לאשר", "אישור"), "approvals",
+     "ב\"החלטות ממתינות\" יש שאלות קצרות של המערכת, למשל אם לאשר מקצוע חדש."),
+    (("הרשא", "תיקי", "מקורות", "collector", "אוסף"), "system",
+     "ב\"מקורות והרשאות\" רואים מאילו תיקיות המערכת לוקחת חומר ומה מצב האוסף."),
+    (("הגדר", "שפה"), "settings", "ב\"הגדרות\" אפשר לשנות את ההגדרות של המערכת."),
+    (("ימי למידה", "ימים"), None,
+     "יום למידה הוא יום שבו ענית על לפחות שאלה אחת. קבצים שנקראו מהמחשב לא נספרים, ואין ספירת רצף."),
+    (("מקצוע", "מקצועות", "נושא", "נושאים"), "subjects",
+     "כל המקצועות נמצאים ב\"המקצועות שלי\". לחיצה על מקצוע פותחת את הדף שלו, ושם בתחתית אפשר לפתוח את הנושאים ואת חומרי הלימוד."),
+]
+VIEW_NAMES = {"subjects": "המקצועות שלי", "activities": "בחנים ופעילויות", "projects": "פרויקטים", "add": "הוספה",
+              "changes": "מה השתנה", "progress": "התקדמות ושליטה", "achievements": "הישגים וחוזקות",
+              "approvals": "החלטות ממתינות", "system": "מקורות והרשאות", "settings": "הגדרות"}
+HELP_FALLBACK = ("אני כאן כדי לעזור להתמצא באתר. אפשר לשאול למשל: איפה הבחנים? איך יוצרים פרויקט? "
+                 "איך מוסיפים קובץ? או לכתוב שם של מקצוע ואפתח אותו.")
+
+
+def help_reply(app, messages) -> dict:
+    text = _norm(messages[-1]["text"]) if messages else ""
+    subject, _cand = match_subject(app, text) if text else (None, None)
+    if subject is not None and not _has(text, ("פרויקט", "בוחן", "הוספה", "להוסיף")):
+        return {"reply": f"פותחים את {subject.name}? בדף שלו יש את ההתקדמות, הצעד הבא, הנושאים והבחנים.",
+                "action": {"type": "open_subject", "subject_id": subject.id, "label": f"לפתוח את {subject.name}"}}
+    for words, view, answer in HELP:
+        if _has(text, words):
+            out = {"reply": answer}
+            if view:
+                out["action"] = {"type": "go", "view": view, "label": f"ל{VIEW_NAMES[view]}"}
+            return out
+    return {"reply": HELP_FALLBACK}
