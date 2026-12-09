@@ -70,23 +70,3 @@
   color-scheme: light;
 }
 
-/* Dark mode: a very deep night-purple with a dim sunrise; glass is white at 8–12%. Same color hierarchy. */
-@media (prefers-color-scheme: dark) {
-  :root {
-    --ink: #F3EAF5; --ink2: rgba(243, 234, 245, .7); --ink3: rgba(243, 234, 245, .5);
-    --line: rgba(255, 255, 255, .08); --track: rgba(255, 255, 255, .1); --st-new: rgba(255, 255, 255, .14); --st-new-dot: rgba(255, 255, 255, .3);
-    --pink-ink: #FF9DB8; --pink-link: #FF9DB8; --gold-ink: #FFD27A; --sky-ink: #A9DDF5; --teal-ink: #8EE0D7; --teal-deep: #8EE0D7; --peach-ink: #FFC2A8;
-    --page-bg:
-      radial-gradient(120% 90% at 100% 0%, rgba(245, 142, 170, .22) 0%, rgba(245, 142, 170, 0) 55%),
-      radial-gradient(90% 80% at 0% 0%, rgba(255, 225, 138, .14) 0%, rgba(255, 225, 138, 0) 60%),
-      radial-gradient(110% 90% at 15% 100%, rgba(255, 173, 141, .16) 0%, rgba(255, 173, 141, 0) 60%),
-      linear-gradient(160deg, #1D1626 0%, #221A2C 45%, #261C25 100%);
-    --page-bg-focus: var(--page-bg);
-    --glass-bg: linear-gradient(150deg, rgba(255, 255, 255, .12), rgba(255, 255, 255, .08));
-    --glass-border: 1px solid rgba(255, 255, 255, .14);
-    --glass-shadow: 0 24px 60px -28px rgba(0, 0, 0, .6), inset 0 1px 0 rgba(255, 255, 255, .12);
-    --glass2-bg: rgba(255, 255, 255, .07); --glass2-border: 1px solid rgba(255, 255, 255, .1);
-    --white-btn: rgba(255, 255, 255, .12);
-    color-scheme: dark;
-  }
-}
