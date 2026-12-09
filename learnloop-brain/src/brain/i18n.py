@@ -152,6 +152,7 @@ M = {
     "h.request_superseded": ("השאלה בוטלה – המקצוע נקבע לפי התיקייה", "question dropped – the subject comes from the folder"),
     "h.subject_approved": ("מקצוע חדש שאישרת", "new subject approved by the user"),
     "h.content_received": ("חומר התקבל מה-Collector", "content received from the Collector"),
+    "h.own_files_removed": ("קבצי התוכנה של LearnLoop עצמה אינם חומר לימוד – הוסרו", "LearnLoop's own program files are not study material – removed"),
     "h.content_removed": ("הקובץ נמחק או הוצא מהתיקייה", "file deleted or moved out of the approved folder"),
     "h.user_decision": ("החלטה שלך", "decision by the user"),
     "h.permission": ("שינית את הרשאת ההעברה", "user changed transfer permission"),
