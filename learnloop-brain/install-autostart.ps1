@@ -7,13 +7,13 @@ param([switch]$Uninstall)
 
 $ErrorActionPreference = "Stop"
 $brain    = $PSScriptRoot
-$script   = Join-Path $brain "background-start.ps1"
 $ps       = Join-Path $PSHOME "powershell.exe"
 $startup  = [Environment]::GetFolderPath("Startup")
 $desktop  = [Environment]::GetFolderPath("Desktop")
 $autoLink = Join-Path $startup "LearnLoop (background).lnk"
 $deskLink = Join-Path $desktop "LearnLoop.lnk"
-$baseArgs = "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$script`""
+$bgCmd    = Join-Path $brain "LearnLoop-background.cmd"
+$openCmd  = Join-Path $brain "LearnLoop-open.cmd"
 
 if ($Uninstall) {
     if (Test-Path $autoLink) { Remove-Item -Force $autoLink }
@@ -22,10 +22,11 @@ if ($Uninstall) {
     return
 }
 
-function New-Link([string]$path, [string]$arguments, [string]$description) {
+# The shortcuts point to .cmd files (not to powershell.exe): some computers block starting
+# powershell.exe directly from a shortcut ("cancelled due to restrictions").
+function New-Link([string]$path, [string]$target, [string]$description) {
     $s = (New-Object -ComObject WScript.Shell).CreateShortcut($path)
-    $s.TargetPath       = $ps
-    $s.Arguments        = $arguments
+    $s.TargetPath       = $target
     $s.WorkingDirectory = $brain
     $s.WindowStyle      = 7                                   # minimized
     $s.IconLocation     = "$env:SystemRoot\System32\imageres.dll,186"
@@ -33,11 +34,12 @@ function New-Link([string]$path, [string]$arguments, [string]$description) {
     $s.Save()
 }
 
-New-Link $autoLink $baseArgs "LearnLoop - start in the background at login"
-New-Link $deskLink "$baseArgs -Open" "LearnLoop - open (starts it if needed)"
+New-Link $autoLink $bgCmd "LearnLoop - start in the background at login"
+New-Link $deskLink $openCmd "LearnLoop - open (starts it if needed)"
 Write-Host "Done:"
 Write-Host "  - LearnLoop starts by itself every time you log in to Windows."
 Write-Host "  - The LearnLoop icon on the Desktop opens it in the browser."
 
 # Start it now as well, so there is no need to restart the computer.
-Start-Process -FilePath $ps -ArgumentList $baseArgs -WindowStyle Hidden
+Start-Process -FilePath $ps -ArgumentList "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$(Join-Path $brain 'background-start.ps1')`"" -WindowStyle Hidden
+Write-Host "  - Shortcuts point to: $brain"
