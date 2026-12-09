@@ -20,3 +20,7 @@ ingest.token
 *.pem
 Thumbs.db
 desktop.ini
+
+# local screenshots (not part of the code)
+screenshots/
+LearnLoop-screens.zip
