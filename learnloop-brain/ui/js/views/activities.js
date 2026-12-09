@@ -1,6 +1,6 @@
 // Quizzes and activities: every topic, with the short activities the system already offers for it.
 import { h } from "../dom.js";
-import { emptyState, icon, iconTile, identityOf, mono, sectionHead, subjectVars } from "../components.js";
+import { emptyState, icon, iconTile, identityOf, mono, sectionHead, statePill, subjectVars } from "../components.js";
 import { percent, STATE_LABELS } from "../format.js";
 
 const LOOK = { reinforce: ["target", "pink"], learning: ["braces", "butter"], new: ["sparkles", "sky"], understood: ["rotate-ccw", "teal"] };
@@ -8,7 +8,7 @@ const RANK = { reinforce: 0, learning: 1, new: 2, understood: 3 };
 
 export function activitiesView(state, actions) {
   const subs = state.subjects.filter((s) => (s.topicsCache || []).length);
-  return h("div", { class: "stack", style: { gap: "20px" } },
+  return h("div", { class: "vstack", style: { gap: "20px" } },
     h("header", { class: "page-head" }, h("h1", {}, "בחנים ופעילויות"),
       h("p", {}, "בוחן קצר לכל נושא, ומשחק חיזוק לנושאים שכבר נלמדו. אפשר לדלג תמיד, בלי השפעה על ההתקדמות.")),
     h("button", { class: "enrich-link glass", type: "button", onclick: () => actions.go("enrichment") }, iconTile("sparkles", "peach"),
@@ -22,7 +22,7 @@ export function activitiesView(state, actions) {
           const [ic, color] = LOOK[t.state] || LOOK.new;
           const learned = t.state === "understood" || t.state === "reinforce";
           return h("div", { class: "qi" }, iconTile(ic, color),
-            h("div", { class: "tx" }, h("b", {}, h("bdi", {}, t.name), h("span", { class: `pill st-${t.state}` }, t.state === "new" ? "חדש" : STATE_LABELS[t.state])),
+            h("div", { class: "tx" }, h("b", {}, h("bdi", {}, t.name), " ", statePill(t.state)),
               h("span", {}, `${t.evidence} ראיות`, t.score !== null && t.score !== undefined ? ` · ${percent(t.score)}` : "")),
             learned ? h("button", { class: "go alt", type: "button", onclick: () => actions.startActivity(t.id, "game", "reinforce") }, "משחק") : null,
             h("button", { class: "go", type: "button", onclick: () => actions.startActivity(t.id, "quiz", t.state === "reinforce" ? "reinforce" : "learn") },

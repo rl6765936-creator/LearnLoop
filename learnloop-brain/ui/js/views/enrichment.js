@@ -6,7 +6,7 @@ import { emptyState, icon, identityOf, mono, sectionHead, subjectVars } from "..
 // One understanding question per concept, checked right here – for fun, it does not change progress.
 function question(q) {
   const out = h("p", { class: "small", "aria-live": "polite" });
-  const buttons = q.options.map((o, idx) => h("button", { class: "btn ghost small", type: "button", onclick: () => {
+  const buttons = q.options.map((o, idx) => h("button", { class: "go mut", type: "button", onclick: () => {
     for (const b of buttons) b.disabled = true;
     buttons[q.answer_index].classList.add("right");
     if (idx !== q.answer_index) buttons[idx].classList.add("wrong");
@@ -17,7 +17,7 @@ function question(q) {
 
 function item(i, state, actions) {
   const liked = (state.enrichment.liked || []).includes(i.title);
-  return h("article", { class: "enrich-item glass2" },
+  return h("article", { class: "ai enrich-item" },
     h("div", { class: "row", style: { "justify-content": "space-between", "align-items": "flex-start" } },
       h("h4", {}, h("bdi", {}, i.title)),
       h("button", { class: `heart${liked ? " on" : ""}`, type: "button", "aria-pressed": liked ? "true" : "false",
@@ -35,17 +35,17 @@ function focusForm(state, actions) {
   const go = () => input.value.trim() && actions.enrichGeneral(input.value.trim());
   input.addEventListener("keydown", (ev) => { if (ev.key === "Enter") go(); });
   return h("div", { class: "subject-pick" }, h("span", { class: "small", style: { "font-weight": "600" } }, "או העשרה על נושא מסוים:"),
-    input, h("button", { class: "btn ghost", type: "button", disabled: state.busy ? "" : null, onclick: go }, "להביא"));
+    input, h("button", { class: "ghost", type: "button", disabled: state.busy ? "" : null, onclick: go }, "להביא"));
 }
 
 export function enrichmentView(state, actions) {
   const e = state.enrichment;
-  return h("div", { class: "stack", style: { gap: "20px" } },
+  return h("div", { class: "vstack", style: { gap: "20px" } },
     h("header", { class: "page-head" },
       h("h1", {}, "העשרה"),
       h("p", {}, "מושגים חדשים שכדאי להכיר. פעם בשבוע מגיעים מושגים למקצועות שאת לומדת עכשיו, "
         + "ובכל רגע אפשר לבקש העשרה כללית. הכול לקריאה בלבד – אין כאן משימות.")),
-    h("section", { class: "panel glass tinted enrich-general" },
+    h("section", { class: "cont glass enrich-general" },
       h("div", { class: "enrich-hd" },
         h("div", {}, h("span", { class: "tag" }, icon("sparkles", 14), "העשרה כללית"),
           h("p", { class: "sub" }, "מיומנויות, פרומפטים טובים לעבודה עם AI, כלים ורעיונות מהתחום – לא קשור למקצוע מסוים.")),

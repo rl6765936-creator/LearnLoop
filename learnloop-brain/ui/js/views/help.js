@@ -22,7 +22,7 @@ const STATES = [
 ];
 
 export function helpView(state, actions) {
-  return h("div", { class: "stack", style: { gap: "20px", maxWidth: "980px" } },
+  return h("div", { class: "vstack", style: { gap: "20px", maxWidth: "980px" } },
     h("header", { class: "page-head" },
       h("h1", {}, "איך LearnLoop עובד"),
       h("p", {}, "LearnLoop עוקב אחרי מה שאת לומדת, מעריך מה כבר ברור לך ומציע בכל פעם צעד קטן אחד. "

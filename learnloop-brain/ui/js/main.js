@@ -178,15 +178,16 @@ function learningDaysThisMonth(state) {
 function renderSidebar(state) {
   const waiting = state.approvals.length + (state.classifications || []).length;
   $("approval-count").textContent = waiting ? String(waiting) : "";
+  $("approval-count").hidden = !waiting;
   const navView = { activity: "activities", subject: "subjects", enrichment: "activities", add: "subjects", help: "settings" }[state.view] || state.view;
-  for (const b of document.querySelectorAll(".nav-btn")) {
+  for (const b of document.querySelectorAll(".nav a")) {
     const on = b.dataset.view === navView;
-    b.classList.toggle("active", on);
+    b.classList.toggle("on", on);
     if (on) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
   }
   const days = learningDaysThisMonth(state);
-  $("days-chip").replaceChildren(icon("calendar-check", 20), `${days} ימי למידה החודש`);
-  $("decisions-btn").replaceChildren(...[icon("bell", 20), waiting ? h("span", { class: "dot" }) : null].filter(Boolean));
+  $("days-chip").replaceChildren(icon("calendar-check"), `${days} ימי למידה החודש`);
+  $("decisions-btn").replaceChildren(...[icon("bell"), waiting ? h("span", { class: "dot" }) : null].filter(Boolean));
   $("decisions-btn").setAttribute("aria-label", waiting ? `החלטות שממתינות לך: ${waiting}` : "החלטות שממתינות לך");
   const focus = state.view === "activity";                // activity screens: icon-only sidebar, lighter background
   $("app").classList.toggle("compact", focus);
@@ -225,7 +226,7 @@ function render(state) {
   for (const k of ["--s-from", "--s-to", "--s-ink", "--s-tint", "--s-glow"]) main.style.removeProperty(k);
   for (const [k, v] of Object.entries(vars)) if (v) main.style.setProperty(k, v);
   setSparkleAccent(sid ? vars["--s-to"] : null);
-  main.replaceChildren(view(state, actions, { learningDays: learningDaysThisMonth(state) }));
+  main.replaceChildren(...[view(state, actions, { learningDays: learningDaysThisMonth(state) })].flat(Infinity).filter(Boolean));
   if (screen !== lastScreen) {                      // a new screen: soft entrance, scroll to the top
     main.classList.remove("entering"); void main.offsetWidth; main.classList.add("entering");
     if (lastScreen) scrollTo({ top: 0 });
@@ -242,17 +243,17 @@ api.system().then((s) => {           // the badge tells honestly which mode is r
   $("mode-badge").textContent = s.mode === "live" ? "הנתונים שלך · מוצפן במחשב" : "מצב הדגמה · נתונים מומצאים";
   $("mode-badge").classList.toggle("live", s.mode === "live");
 }).catch(() => {});
-$("brand").prepend(brandMark(40));
+$("brand").prepend(brandMark());
 $("brand").addEventListener("click", () => actions.go("home"));
-$("search-icon").replaceWith(icon("search", 20));
+$("search-icon").replaceWith(icon("search"));
 $("search").addEventListener("input", renderSearch);
 $("search").addEventListener("keydown", (e) => { if (e.key === "Escape") { e.target.value = ""; renderSearch(); } });
 $("decisions-btn").addEventListener("click", () => actions.go("approvals"));
-$("add-ini").replaceChildren(icon("plus", 20));
+$("add-ini").replaceChildren(icon("plus"));
 $("add-btn").addEventListener("click", () => actions.go("add"));
 $("motto").addEventListener("click", () => actions.go("help"));
-for (const b of document.querySelectorAll(".nav-btn")) {
-  b.prepend(icon(b.dataset.icon, 20));
+for (const b of document.querySelectorAll(".nav a")) {
+  b.prepend(icon(b.dataset.icon)); b.setAttribute("role", "button"); b.tabIndex = 0; b.addEventListener("keydown", (e) => { if (e.key === "Enter") b.click(); });
   b.title = b.textContent.trim();
   b.addEventListener("click", () => actions.go(b.dataset.view));
 }

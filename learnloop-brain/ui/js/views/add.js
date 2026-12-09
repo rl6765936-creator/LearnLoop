@@ -70,7 +70,7 @@ function uploadsList(state) {
 }
 
 export function addView(state, actions) {
-  return h("div", { class: "stack", style: { gap: "20px", maxWidth: "980px" } },
+  return h("div", { class: "vstack", style: { gap: "20px", maxWidth: "980px" } },
     h("header", { class: "page-head" },
       h("h1", {}, "הוספה"),
       h("p", {}, "רוב החומר נכנס לבד מהתיקייה. כאן מוסיפים משהו בעצמך – קובץ או נושא – ובוחרים מיד לאיזה מקצוע הוא שייך.")),
