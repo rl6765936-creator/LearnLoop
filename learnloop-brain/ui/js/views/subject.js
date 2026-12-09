@@ -92,9 +92,7 @@ function hero(d, id, look, counts, chapterCount) {
         h("p", {}, line)),
       m === null || m === undefined ? h("div", { class: "sp-mastery none" }, h("small", {}, "עוד אין ציון"))
         : h("div", { class: "sp-mastery" }, h("span", { class: "num" }, percent(m)), h("small", {}, "שליטה משוערת"))),
-    statusBar(counts),
-    h("div", { class: "sp-legend" }, STATUS_ORDER.filter((k) => counts[k]).map((k) =>
-      h("span", {}, h("i", { class: `st-${k}` }), h("b", {}, String(counts[k])), STATUS[k].many))));
+    statusBar(counts));
 }
 
 // ---------- 2. next step ----------
@@ -290,12 +288,13 @@ function quizCard(d, actions) {
 }
 
 // ---------- footer: topics and study files, folded until she opens them ----------
-function fold(d, key, title, note, build) {
+function fold(d, key, title, note, build, iconName) {
   const set = setOf(opened, d.subject_id);
   const body = h("div", { class: "sp-fold-body" });
   const isOpen = set.has(key);
   if (isOpen) body.append(build());
   const head = h("button", { class: "sp-fold-head", type: "button", "aria-expanded": String(isOpen) },
+    iconName ? h("span", { class: "sp-fold-ic" }, icon(iconName, 18)) : null,
     h("b", {}, title), note ? h("small", {}, note) : null, icon("chevron-down", 18));
   const el = h("div", { class: `sp-fold${isOpen ? " open" : ""}` }, head, body);
   head.onclick = () => {
@@ -318,12 +317,16 @@ export function subjectView(state, actions) {
   return h("div", { class: `sp look-${id.color}`, style: look.vars },
     hero(d, id, look, counts, list.length),
     nextCard(state, d, actions),
-    journeyMap(state, d, actions),
-    h("div", { class: "sp-row" }, projectsCard(d, actions), quizCard(d, actions), gamesCard(d, actions)),
-    quickPractice(d.subject_id, actions),
+    // Everything else waits behind a calm heading and opens on a tap (2026-12-09: "רק מה שאני צריכה יפתח כשאלחץ").
     h("div", { class: "sp-folds" },
+      fold(d, "sec:journey", "מפת המסע", `${counts.understood} מתוך ${d.topics.length} הובנו`,
+        () => journeyMap(state, d, actions) || h("p", { class: "note" }, "עוד אין נושאים במפה."), "map"),
+      fold(d, "sec:quiz", "בחנים", "", () => quizCard(d, actions), "list-checks"),
+      fold(d, "sec:play", "משחקים ותרגול מהיר", "זיכרון, דאבל, מרוץ, כרטיסיות ועוד",
+        () => h("div", { class: "sp-play" }, gamesCard(d, actions), quickPractice(d.subject_id, actions)), "sparkles"),
+      fold(d, "sec:proj", "פרויקטים", "", () => projectsCard(d, actions), "folder-kanban"),
       fold(d, "sec:topics", "נושאים", d.topics.length ? `${d.topics.length} נושאים${list.length > 1 ? ` · ${list.length} פרקים` : ""}` : "",
-        () => topicsSection(d, actions, events, list)),
+        () => topicsSection(d, actions, events, list), "layers"),
       fold(d, "sec:files", "חומרי לימוד", (d.materials || []).length ? `${d.materials.length} קבצים` : "",
-        () => materialsCard(d, actions))));
+        () => materialsCard(d, actions), "book-open")));
 }

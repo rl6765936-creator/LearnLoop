@@ -286,18 +286,43 @@ function learningDaysThisMonth(state) {
   return days.size;
 }
 
+// "עוד": the system pages wait folded under one quiet item (2026-12-09).
+let moreOpen = false;
+function setMore(open) {
+  moreOpen = open;
+  $("nav-more-list").hidden = !open;
+  $("nav-more").setAttribute("aria-expanded", String(open));
+  $("nav-more").classList.toggle("open", open);
+  $("more-count").hidden = open || !$("more-count").textContent;
+}
+
+// Pages that belong together share one item in the side menu and a small switch at the top.
+const GROUPS = {
+  activities: [["activities", "בחנים"], ["projects", "פרויקטים"], ["enrichment", "העשרה"]],
+  progress: [["progress", "התקדמות"], ["achievements", "הישגים"]],
+};
+function groupTabs(view) {
+  const key = Object.keys(GROUPS).find((g) => GROUPS[g].some(([v]) => v === view));
+  if (!key) return null;
+  return h("div", { class: "seg-tabs", role: "tablist" }, GROUPS[key].map(([v, label]) =>
+    h("button", { type: "button", role: "tab", class: v === view ? "on" : "", "aria-selected": String(v === view),
+      onclick: () => v !== view && actions.go(v) }, label)));
+}
+
 function renderSidebar(state) {
   const waiting = state.approvals.length + (state.classifications || []).length;
   $("approval-count").textContent = waiting ? String(waiting) : "";
   $("approval-count").hidden = !waiting;
-  const navView = { activity: "activities", subject: "subjects", enrichment: "activities", add: "subjects", help: "settings", project: "projects", drill: "subjects" }[state.view] || state.view;
+  const navView = { activity: "activities", subject: "subjects", enrichment: "activities", add: "subjects", project: "activities",
+    projects: "activities", achievements: "progress", drill: "subjects" }[state.view] || state.view;
+  $("more-count").textContent = waiting ? String(waiting) : "";
+  $("more-count").hidden = !waiting || moreOpen;
+  if (["approvals", "changes", "system", "settings", "help"].includes(navView) && !moreOpen) setMore(true);
   for (const b of document.querySelectorAll(".nav a")) {
     const on = b.dataset.view === navView;
     b.classList.toggle("on", on);
     if (on) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
   }
-  const days = learningDaysThisMonth(state);
-  $("days-chip").replaceChildren(icon("calendar-check"), `${days} ימי למידה החודש`);
   $("decisions-btn").replaceChildren(...[icon("bell"), waiting ? h("span", { class: "dot" }) : null].filter(Boolean));
   $("decisions-btn").setAttribute("aria-label", waiting ? `החלטות שממתינות לך: ${waiting}` : "החלטות שממתינות לך");
   const focus = state.view === "activity";                // activity screens: icon-only sidebar, lighter background
@@ -338,7 +363,7 @@ function render(state) {
   for (const k of ["--s-from", "--s-to", "--s-ink", "--s-tint", "--s-glow"]) main.style.removeProperty(k);
   for (const [k, v] of Object.entries(vars)) if (v) main.style.setProperty(k, v);
   setSparkleAccent(sid ? vars["--s-to"] : null);
-  main.replaceChildren(...[view(state, actions, { learningDays: learningDaysThisMonth(state) })].flat(Infinity).filter(Boolean));
+  main.replaceChildren(...[groupTabs(state.view), view(state, actions, { learningDays: learningDaysThisMonth(state) })].flat(Infinity).filter(Boolean));
   if (screen !== lastScreen) {                      // a new screen: soft entrance, scroll to the top
     main.classList.remove("entering"); void main.offsetWidth; main.classList.add("entering");
     if (lastScreen) scrollTo({ top: 0 });
@@ -363,8 +388,6 @@ chatFab.onclick = () => {
   else actions.openChat({ kind: "help" });
 };
 document.body.append(chatFab);
-store.subscribe((st) => { chatFab.hidden = st.view === "home"; });    // home has the help bot on the page
-chatFab.hidden = store.get().view === "home";          // local UI choices (e.g. which subject is open)
 api.system().then((s) => {           // the badge tells honestly which mode is running
   $("mode-badge").textContent = s.mode === "live" ? "הנתונים שלך · מוצפן במחשב" : "מצב הדגמה · נתונים מומצאים";
   $("mode-badge").classList.toggle("live", s.mode === "live");
@@ -377,7 +400,8 @@ $("search").addEventListener("keydown", (e) => { if (e.key === "Escape") { e.tar
 $("decisions-btn").addEventListener("click", () => actions.go("approvals"));
 $("add-ini").replaceChildren(icon("plus"));
 $("add-btn").addEventListener("click", () => actions.go("add"));
-$("motto").addEventListener("click", () => actions.go("help"));
+$("nav-more").prepend(icon("chevron-down"));
+$("nav-more").addEventListener("click", () => setMore(!moreOpen));
 for (const b of document.querySelectorAll(".nav a")) {
   b.prepend(icon(b.dataset.icon)); b.setAttribute("role", "button"); b.tabIndex = 0; b.addEventListener("keydown", (e) => { if (e.key === "Enter") b.click(); });
   b.title = b.textContent.trim();

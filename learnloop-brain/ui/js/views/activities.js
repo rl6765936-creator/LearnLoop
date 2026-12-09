@@ -59,11 +59,9 @@ export function activitiesView(state, actions) {
   const subs = state.subjects.filter((s) => waitingCount(s) > 0);
   const chosen = state.subjects.find((s) => s.id === openId);
   return h("div", { class: "vstack", style: { gap: "20px" } },
-    h("header", { class: "page-head" }, h("h1", {}, "בחנים ופעילויות"),
+    h("header", { class: "page-head" }, h("h1", {}, "בחנים"),
       h("p", {}, "רק מקצועות שיש בהם בחנים שמחכים לך. לחיצה על מקצוע מציגה את הבחנים שלו.")),
     subs.length ? subjectTiles(subs, openId, (id) => { openId = id; showLearned = false; actions.rerender(); })
       : h("div", { class: "glass card" }, emptyState("אין בחנים שמחכים", "כשיהיה נושא שכדאי לבדוק, המקצוע שלו יופיע כאן.", null, "list-checks", "butter")),
-    chosen ? subjectQuizzes(chosen, actions) : null,
-    h("button", { class: "enrich-link glass", type: "button", onclick: () => actions.go("enrichment") }, iconTile("sparkles", "peach"),
-      h("span", { class: "tx" }, h("b", {}, "העשרה"), h("span", {}, "מושגים חדשים שכדאי להכיר – פעם בשבוע, ובכל רגע בלחיצה")), icon("chevron-left", 18)));
+    chosen ? subjectQuizzes(chosen, actions) : null);
 }
