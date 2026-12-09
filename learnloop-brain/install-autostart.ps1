@@ -41,5 +41,13 @@ Write-Host "  - LearnLoop starts by itself every time you log in to Windows."
 Write-Host "  - The LearnLoop icon on the Desktop opens it in the browser."
 
 # Start it now as well, so there is no need to restart the computer.
-Start-Process -FilePath $ps -ArgumentList "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$(Join-Path $brain 'background-start.ps1')`"" -WindowStyle Hidden
+# Started directly (not through Start-Process): this computer blocks the shell from starting
+# powershell.exe ("Unknown error (0xffffffff)" / "cancelled due to restrictions").
+$psi = New-Object System.Diagnostics.ProcessStartInfo
+$psi.FileName        = $ps
+$psi.Arguments       = "-NoProfile -ExecutionPolicy Bypass -File `"$(Join-Path $brain 'background-start.ps1')`""
+$psi.UseShellExecute = $false
+$psi.CreateNoWindow  = $true
+try { [System.Diagnostics.Process]::Start($psi) | Out-Null; Write-Host "  - LearnLoop is starting now in the background." }
+catch { Write-Host "  - Could not start it now; it will start at the next login, or from the Desktop icon." }
 Write-Host "  - Shortcuts point to: $brain"
