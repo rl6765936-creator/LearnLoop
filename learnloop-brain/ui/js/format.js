@@ -63,3 +63,27 @@ export function greeting(date = new Date()) {
 export function longDate(date = new Date()) {
   return date.toLocaleDateString("he-IL", { weekday: "long", day: "numeric", month: "long" });
 }
+
+// Hebrew date, e.g. "י״ט בכסלו" (day in Hebrew letters). Empty if the browser has no Hebrew calendar.
+const ONES = ["", "א", "ב", "ג", "ד", "ה", "ו", "ז", "ח", "ט"], TENS = ["", "י", "כ", "ל"];
+export function hebrewDay(n) {
+  const letters = n === 15 ? "טו" : n === 16 ? "טז" : TENS[Math.floor(n / 10)] + ONES[n % 10];
+  return letters.length === 1 ? `${letters}׳` : `${letters.slice(0, -1)}״${letters.slice(-1)}`;
+}
+export function hebrewDate(date = new Date()) {
+  try {
+    const parts = new Intl.DateTimeFormat("he-u-ca-hebrew", { day: "numeric", month: "long" }).formatToParts(date);
+    const day = Number((parts.find((p) => p.type === "day") || {}).value);
+    const month = (parts.find((p) => p.type === "month") || {}).value;
+    return day && month ? `${hebrewDay(day)} ב${month.replace(/^ב/, "")}` : "";
+  } catch { return ""; }
+}
+
+// How far Shabbat is, counted to Friday (erev Shabbat)
+export function shabbatLine(date = new Date()) {
+  const day = date.getDay();
+  if (day === 6) return "שבת שלום";
+  if (day === 5) return "היום ערב שבת";
+  const n = 5 - day;
+  return n === 1 ? "מחר ערב שבת" : n === 2 ? "עוד יומיים שבת" : `עוד ${n} ימים לשבת`;
+}
