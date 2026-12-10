@@ -53,3 +53,35 @@
 .sp-fold.quiet .sp-fold-body .panel,.sp-fold.quiet .sp-fold-body .snap,.sp-fold.quiet .sp-fold-body .ach{
   background:transparent;box-shadow:none;border:0;backdrop-filter:none;padding:0}
 .sp-fold.quiet .table-wrap{max-height:520px;overflow:auto;border-radius:14px}
+
+/* ---- concepts page (2026-12-10): one ask line, a quiet upload fold, one calm list ---- */
+.cp-ask{padding:20px 22px;border-radius:24px;display:flex;flex-direction:column;gap:12px}
+.cp-ask > b{font-size:17px}
+.cp-up .sp-fold-head small{color:var(--ink3)}
+.cp-up-body{display:none;padding:0 22px 20px}
+.cp-up.open .cp-up-body{display:flex;flex-direction:column;gap:10px}
+.cp-write{width:100%;box-sizing:border-box;font:inherit;font-size:15px;line-height:1.6;padding:12px 16px;border-radius:16px;
+  border:1px solid rgba(81,65,109,.12);background:rgba(255,255,255,.85);resize:vertical;color:var(--ink)}
+.cp-write:focus{outline:2px solid rgba(245,142,170,.45);outline-offset:1px}
+.cp-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.cp-list{display:flex;flex-direction:column;gap:12px}
+.cp-card:hover{transform:none}
+.cp-qs{display:flex;flex-direction:column;gap:0}
+.cp-tag{font-size:12px;font-weight:700;color:var(--a);margin-inline-end:4px}
+.cp-wq .cp-write{margin-bottom:10px}
+.cp-wait{display:flex;align-items:center;gap:8px}
+.cp-wait svg{animation:cp-spin 1s linear infinite}
+@keyframes cp-spin{to{transform:rotate(360deg)}}
+.cp-fb{display:none}
+.cp-fb.on{display:block;margin-top:12px;padding:12px 14px;border-radius:14px;background:var(--b)}
+.cp-fb.lv-solid{background:rgba(120,207,198,.22)}
+.cp-fb.lv-revisit{background:rgba(245,189,85,.2)}
+.cp-fb b small{font-weight:600;color:var(--ink3)}
+.cp-fb p{margin:6px 0 0;line-height:1.6}
+.cp-ref{margin-top:8px;font-size:14px;color:var(--ink2)}
+.cp-ref summary{cursor:pointer;font-weight:700}
+.cp-actions{margin-top:4px}
+.cp-actions .en-back{margin:0;display:inline-flex;align-items:center;gap:5px}
+@media (prefers-reduced-motion: reduce){.cp-wait svg{animation:none}}
+.cp-card .en-tt{align-items:flex-start}
+.cp-card .en-tt small bdi{font-size:inherit;font-weight:inherit}

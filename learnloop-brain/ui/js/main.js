@@ -22,6 +22,7 @@ import { thinkActions } from "./think.js";
 import { projectView } from "./views/project.js";
 import { drillView } from "./views/drill.js";
 import { celebrateNewBadges } from "./views/badges.js";
+import { conceptsView } from "./views/concepts.js";
 
 const store = createStore(initialState);
 const $ = (id) => document.getElementById(id);
@@ -70,6 +71,7 @@ const actions = {
     if (view === "settings") store.set({ settings: (await api.settings()).settings });
     if (view === "system") store.set({ system: await api.system() });
     if (view === "enrichment") store.set({ enrichment: await api.enrichment() });
+    if (view === "concepts") store.set({ concepts: await api.concepts() });
     if (view === "add") store.set({ uploads: await api.uploads() });
     if (view === "changes") store.set({ imported: (await api.imported()).subjects });
     if (view === "achievements") {                    // badges (2026-12-09): the collection + a celebration once
@@ -213,6 +215,40 @@ const actions = {
   drillRace: (subjectId, score) => api.raceDone(subjectId, score),
 };
 
+// ---- concepts page (2026-12-10): her concepts, each with 3 multiple-choice questions + 1 written question
+const aiError = (e, what) => toast(e.message === "ai_not_ready" ? "ה-AI לא מחובר כרגע – נסי שוב כשיש אינטרנט" : `${what}: ${e.message}`, "error");
+Object.assign(actions, {
+  conceptAsk: async (topic) => {
+    store.set({ conceptBusy: "ask" });
+    try {
+      const { item } = await api.conceptAsk(topic);
+      store.set({ conceptOpen: item.id });
+      toast(`הנה מושג: ${item.title}`, "success");
+    } catch (e) { aiError(e, "לא הצלחתי להביא מושג"); }
+    store.set({ conceptBusy: null, concepts: await api.concepts().catch(() => store.get().concepts) });
+  },
+  conceptAdd: async (text) => {
+    store.set({ conceptBusy: "add" });
+    try {
+      const r = await api.conceptAdd(text);
+      toast(r.added ? `נוספו ${r.added} מושגים. לחיצה על מושג תביא את השאלות.` : "המושגים האלה כבר ברשימה", "success");
+    } catch (e) { toast(e.message === "empty_concepts" ? "כתבי לפחות מושג אחד" : `המושגים לא נוספו: ${e.message}`, "error"); }
+    store.set({ conceptBusy: null, concepts: await api.concepts().catch(() => store.get().concepts) });
+  },
+  conceptQuestions: async (id, fresh = false) => {
+    store.set({ conceptBusy: id });
+    try { await api.conceptQuestions(id, fresh); } catch (e) { aiError(e, "לא הצלחתי להכין שאלות"); }
+    store.set({ conceptBusy: null, concepts: await api.concepts().catch(() => store.get().concepts) });
+  },
+  conceptWritten: async (id, answer) => {
+    try { return await api.conceptWritten(id, answer); } catch (e) { aiError(e, "לא הצלחתי לבדוק"); return null; }
+  },
+  conceptRemove: (id) => guarded(async () => {
+    await api.conceptRemove(id);
+    store.set({ concepts: await api.concepts() });
+  }),
+});
+
 // ---- side chat + small project from a whole subject (2026-12). The drawer lives outside #view,
 // so the page can re-render without losing the conversation. Nothing in the chat is saved.
 let chatEl = null, chatView = null;
@@ -353,7 +389,7 @@ function render(state) {
   const view = { home: homeView, approvals: approvalsView, subject: subjectView, activity: activityView, settings: settingsView,
     system: systemView, enrichment: enrichmentView, help: helpView, changes: changesView, add: addView,
     activities: activitiesView, subjects: subjectsView, projects: projectsView, progress: progressView,
-    achievements: achievementsView, project: projectView, drill: drillView }[state.view] || homeView;
+    achievements: achievementsView, project: projectView, drill: drillView, concepts: conceptsView }[state.view] || homeView;
   const main = $("view");
   const screen = `${state.view}:${state.view === "subject" ? state.subjectId : ""}:${state.result ? "result" : ""}`;
   const sid = state.view === "subject" ? state.subjectId : state.view === "activity" ? state.activitySubject

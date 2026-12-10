@@ -440,3 +440,53 @@ def find_bug(app, body):
     """"מצאי את הבאג": a short snippet with exactly one mistake, for a topic or concept. Not saved."""
     from brain import think
     return think.find_bug(app, body)
+
+
+# ---------------------------------------------------------------- concepts page (concepts.py, 2026-12-10)
+@route("GET", "/api/concepts")
+def concepts_list(app, body):
+    """Her concepts: the ones she added and the ones she asked for on a topic."""
+    from brain import concepts
+    return concepts.overview(app)
+
+
+@route("POST", "/api/concepts/add")
+def concepts_add(app, body):
+    """Her own concepts, one per line ("מושג – הגדרה" keeps the definition). No AI call."""
+    from brain import concepts
+    out = concepts.add_mine(app, body.get("text"))
+    app.commit()
+    return out
+
+
+@route("POST", "/api/concepts/ask")
+def concepts_ask(app, body):
+    """A concept on a topic she typed, with 3 multiple-choice questions and 1 written question (one AI call)."""
+    from brain import concepts
+    item = concepts.ask_topic(app, body.get("topic"))
+    app.commit()
+    return {"item": item}
+
+
+@route("POST", "/api/concepts/questions")
+def concepts_questions(app, body):
+    """The 3 + 1 questions of a concept, made on her first click (or new ones with fresh)."""
+    from brain import concepts
+    item = concepts.questions(app, str(body.get("id") or ""), bool(body.get("fresh")))
+    app.commit()
+    return {"item": item}
+
+
+@route("POST", "/api/concepts/written")
+def concepts_written(app, body):
+    """Feedback on her written answer. Not saved, no mastery."""
+    from brain import concepts
+    return concepts.check_written(app, str(body.get("id") or ""), body.get("answer"))
+
+
+@route("POST", "/api/concepts/remove")
+def concepts_remove(app, body):
+    from brain import concepts
+    out = concepts.remove(app, str(body.get("id") or ""))
+    app.commit()
+    return out

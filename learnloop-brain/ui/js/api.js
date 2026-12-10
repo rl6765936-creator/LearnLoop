@@ -65,4 +65,11 @@ export const api = {
   // think games (2026-12-09): feedback on her own explanation, and a short snippet with one bug. Not saved.
   explain: (body) => call("POST", "/api/explain", body),
   findBug: (body) => call("POST", "/api/findbug", body),
+  // concepts page (2026-12-10): 3 multiple-choice + 1 written question per concept. Practice only.
+  concepts: () => call("GET", "/api/concepts"),
+  conceptAdd: (text) => call("POST", "/api/concepts/add", { text }),
+  conceptAsk: (topic) => call("POST", "/api/concepts/ask", { topic }),
+  conceptQuestions: (id, fresh) => call("POST", "/api/concepts/questions", { id, fresh: Boolean(fresh) }),
+  conceptWritten: (id, answer) => call("POST", "/api/concepts/written", { id, answer }),
+  conceptRemove: (id) => call("POST", "/api/concepts/remove", { id }),
 };

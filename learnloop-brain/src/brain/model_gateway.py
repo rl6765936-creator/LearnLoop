@@ -186,6 +186,14 @@ def fake_enrichment(spec: dict) -> dict:
                 "Stack": "מבנה שבו האחרון שנכנס הוא הראשון שיוצא."}
         return {"items": [{"title": t, "explanation": demo.get(t, f"הגדרה קצרה לדוגמה של {t}.")}
                           for t in terms][: spec.get("max_items", 6)]}
+    if spec.get("scope") == "concept_quiz":        # concepts page: 3 multiple-choice + 1 written (concepts.py)
+        title = base if spec.get("focus_kind") != "topic" else f"מושג מרכזי ב{base}"
+        q = lambda n: {"prompt": f"שאלה {n} על {title}: מה נכון?", "options": ["התשובה הנכונה", "תשובה אחרת", "עוד תשובה", "תשובה רביעית"],
+                       "answer_index": 0, "why": "כי זה מה שהמושג אומר."}
+        return {"items": [{"title": title, "explanation": f"{title} הוא מושג לדוגמה. כאן מגיע הסבר קצר.",
+                           "quiz": [q(1), q(2), q(3)],
+                           "written": {"prompt": f"הסבירי במילים שלך מה זה {title} ולמה הוא חשוב.",
+                                       "reference": f"{title} הוא מושג לדוגמה שחשוב להבין את הרעיון המרכזי שלו."}}]}
     if spec.get("scope") == "concept":
         q = lambda n: {"prompt": f"שאלה {n} על {base}: מה נכון?", "options": ["התשובה הנכונה", "תשובה אחרת", "עוד תשובה"],
                        "answer_index": 0, "why": "כי זה מה שהמושג אומר."}
